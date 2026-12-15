@@ -1,0 +1,25 @@
+# 数据与权重
+/outputs/runs/
+/outputs/release_weights/
+*.pt
+*.pth
+*.npz
+*.zip
+/data/raw/
+
+# 本机配置与密钥
+/configs/paths.yaml
+kaggle.json
+.env
+
+# Python / IDE / Streamlit
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.streamlit/secrets.toml
+Thumbs.db
+.DS_Store
