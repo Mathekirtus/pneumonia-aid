@@ -1,0 +1,6 @@
+# Copy this file to configs/paths.yaml and adjust for your local machine.
+# configs/paths.yaml is ignored by git.
+data_root: "E:/datasets/chest_xray_pneumonia"
+raw_subdir: "raw/chest_xray"
+cache_subdir: "cache"
+torch_home: "E:/cache/torch"

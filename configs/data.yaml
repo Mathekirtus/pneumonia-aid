@@ -1,0 +1,14 @@
+splits:
+  out_csv: "data/splits/splits_v1.csv"
+  duplicates_csv: "data/splits/duplicates_removed.csv"
+  sha1_file: "data/splits/SPLITS_SHA1.txt"
+  stats_json: "data/splits/split_stats.json"
+  n_splits_test: 7          # ~1/7 ≈ 14.3% test
+  n_splits_val: 6           # ~1/6 of remaining ≈ 14.3% val; ~71.4% train
+  seed: 2026
+  max_retries: 20
+  max_rate_diff: 0.03       # max allowed pos/subtype rate deviation from overall
+
+cache:
+  size: 256
+  filename: "cache_256_v1.npz"

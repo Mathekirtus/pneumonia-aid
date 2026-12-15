@@ -1,0 +1,9 @@
+_base_: "base_train.yaml"
+exp_id: "exp3"
+model:
+  name: "resnet18"
+  pretrained: true
+  dropout: 0.2
+augment: true
+loss:
+  class_weight: "balanced"

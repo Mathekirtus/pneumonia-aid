@@ -1,0 +1,38 @@
+# Base training specification shared across all controlled experiments (v1.1 §4.2)
+seed: 42                          # 主实验种子集合：[42, 2026, 7]
+data:
+  splits: "data/splits/splits_v1.csv"
+  cache: "cache_256_v1.npz"       # 相对 DATA_ROOT/cache
+  input_size: 224
+  batch_size: 32
+  num_workers: 0                  # Windows 默认 0（数据整体缓存进内存，见 D-06）
+augment: false
+loss:
+  type: "cross_entropy"
+  class_weight: null              # null | balanced（w_c = N / (2 * N_c)，仅用 train 统计）
+model:
+  name: "simple_cnn"              # simple_cnn | resnet18 | mobilenet_v2
+  pretrained: false
+  dropout: 0.3
+optim:
+  name: "adamw"
+  lr: 1.0e-3                      # 新初始化层的学习率
+  backbone_lr_mult: 0.1           # 预训练骨干学习率 = lr * 0.1（随机初始化模型忽略）
+  weight_decay: 1.0e-4
+sched:
+  name: "warmup_cosine"           # SequentialLR(LinearLR + CosineAnnealingLR(T_max=max_epochs-warmup_epochs))
+  warmup_epochs: 1
+  warmup_start_factor: 0.1
+  eta_min: 0.0
+train:
+  max_epochs: 30
+  early_stop:
+    monitor: "val_roc_auc"
+    mode: "max"
+    patience: 6
+    min_delta: 1.0e-4
+  amp: "bf16"                     # torch.autocast("cuda", dtype=torch.bfloat16)
+  grad_clip: 1.0
+  deterministic: true             # cudnn.deterministic=True, benchmark=False
+log:
+  out_dir: "outputs/runs"
