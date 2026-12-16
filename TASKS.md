@@ -21,7 +21,7 @@
 - [x] **1.1**：E 盘环境变量、克隆 `pneumonia_proj` 虚拟环境、补装依赖、`scripts/check_env.py`
 - [x] **1.2**：本地仓库初始化、工程骨架、`pyproject.toml`、`.gitignore`、PR 模板、YAML 配置、`docs/PROGRESS_LOG.md`
 - [x] **1.3**：`docs/requirements.md`、`docs/interfaces.md` v1.0、`docs/design-decisions.md` 初始条目
-- [ ] **1.5**：`scripts/check_raw.py` + `scripts/eda.py`（4 张 EDA 图 + sha1 去重与冲突检查）
-- [ ] **1.6**：`pneumo.data.parse` + `pneumo.data.build_splits` + `tests/test_data.py` 前半，冻结 `splits_v1.csv`（tag `data-v1`）
+- [x] **1.5**：`scripts/check_raw.py` + `scripts/eda.py`（5 张 EDA/划分图 + sha1 去重与冲突检查）
+- [ ] **1.6**：`pneumo.data.parse` + `pneumo.data.build_splits` + `tests/test_data.py` 前半（代码与 G1 已完成，待 **过目关 1** 确认后合并 `main` 并打 tag `data-v1`）
 - [ ] **1.7**：`load_and_standardize` + `cache.py` + `dataset.py` + `transforms.py` + `tests/test_data.py` 后半（含 16 位图断言）
 - [ ] **1.8**：`simple_cnn.py` + `factory.py` + 训练引擎骨架与 `--smoke` 冒烟

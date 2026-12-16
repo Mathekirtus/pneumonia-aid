@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W1（12-14 ～ 12-20）—— 环境、仓库骨架、核心文档与数据准备
-- **当前分支**：`w1-data`（已同步推送至 `origin/w1-data`）
-- **最新里程碑**：任务 `1.1–1.4`（含 GitHub 公开仓库、Milestones 与 Issue #1–#6）已全部完成
+- **当前阶段**：W1（12-14 ～ 12-20）—— 已到达 **【过目关 1：数据冻结验收】**
+- **当前分支**：`w1-data`（已同步推送至 `origin/w1-data`，待过目关 1 确认后合并 `main` 并打 tag `data-v1`）
+- **最新里程碑**：任务 `1.1–1.6`（代码、划分、5 张图、G0/G1 测试）全部完成，等待用户确认冻结 `data-v1`
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -66,3 +66,32 @@
 
 #### 2. 下一步待办
 - 留在 `w1-data` 分支继续完成 **W1 任务 1.5（`check_raw.py` + `eda.py`）与 1.6（`parse.py` + `build_splits.py` + `test_data.py` 前半）**，完成后停在 **过目关 1** 请用户验收再冻结 `data-v1`。
+
+---
+
+### [2026-12-16] Session 03 — W1 任务 1.5 & 1.6 完成（数据校验、EDA、去重与分组划分，停在过目关 1）
+
+#### 1. 已完成代码与产物
+- `src/pneumo/data/parse.py`：实现 `parse_filename`（补齐肺炎可选后缀 `(?:_\d+)?`，实现 100.00% 解析）与 `scan_canonical_raw`。
+- `scripts/check_raw.py` → `outputs/summary/raw_check.json`：只读全量校验 5,856 张原图。
+- `src/pneumo/data/build_splits.py` → `data/splits/{splits_v1.csv, duplicates_removed.csv, SPLITS_SHA1.txt, split_stats.json}`：先按 `sha1` 全局去重，再用 `StratifiedGroupKFold` 完成病人级分组分层划分。
+- `scripts/eda.py` → `outputs/figures/eda_{class_distribution, resolution, images_per_patient, samples_grid, split_stats}.png`（5 张高清图已逐张人工目视核验无乱码与遮挡）。
+- `tests/test_data.py`：实现 G0 单元测试（2 项）与 G1 数据防泄漏集成测试（6 项）。
+- `docs/design-decisions.md`：回填 `D-03` 全部实测数值。
+
+#### 2. 关键实测数值（可直接用于报告 §3）
+- **原始扫描**：5,856 张，0 损坏，`L` 5,573 / `RGB` 283；`patient_key` 唯一数 3,118，**解析率 100.00%（0 未解析）**；原 `train ∩ test` 跨目录同名 `P:` 病人 **170 位**；多亚型病人 979 位；肺炎病人 66.3% 有多张胸片（最多 31 张）。
+- **SHA1 精确去重（D-15）**：发现 **30 组共 32 张字节完全相同副本**（含跨 `patient_key` 重复如 `NORMAL2-IM-0095` 与 `NORMAL2-IM-0096`），**0 组标签冲突**；去重后保留 **5,824 张**、**3,117 位独立病人**。
+- **新划分结果（`chosen_seed=2026`，`SPLITS_SHA1=7b0a35eb7add8408f3db039bb98750a9631010c4`）**：
+  - `train`：4,159 张（71.41%），2,221 人，阳性率 **72.88%**（`normal 1128 / bacteria 1971 / virus 1060`）
+  - `val`：833 张（14.30%），447 人，阳性率 **72.87%**（`normal 226 / bacteria 395 / virus 212`）
+  - `test`：832 张（14.29%），449 人，阳性率 **72.96%**（`normal 225 / bacteria 394 / virus 213`）
+  - 阳性率与三亚型占比偏差均 ≤ 0.1pp（远优于 ≤ 3pp 阈值）。
+- **EDA 重要发现**：NORMAL 与 PNEUMONIA 原始宽高比中位数分别为 **1.23 vs 1.49**，且肺炎组分辨率整体偏低并常见电极线/`R` 标记，后续在 §4.5 Grad-CAM 捷径学习分析中重点验证。
+- **门禁状态**：
+  - G0 快速门禁：`pytest -q -m "not gpu and not data and not slow"` → **2 passed**（1.38s）
+  - G1 数据门禁：`pytest -q tests/test_data.py` → **8 passed**（1.48s）
+
+#### 3. 下一步待办（过目关 1 通过后）
+1. 将 `w1-data` 合并入 `main`（Squash merge / 关闭 Issue #1），打并推送冻结标签 **`data-v1`**。
+2. 切出分支 **`w2-mvp`**，推进 W1 收尾任务 **1.7（`load_and_standardize` + `cache_256_v1.npz` + `dataset.py` + `transforms.py` + 16 位测试）** 与 **1.8（`SimpleCNN` + 训练引擎骨架 + `--smoke`）**。
