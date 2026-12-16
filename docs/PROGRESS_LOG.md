@@ -7,9 +7,9 @@
 ## 当前项目快照（随时更新）
 
 - **当前阶段**：W1（12-14 ～ 12-20）—— 环境、仓库骨架、核心文档与数据准备
-- **当前分支**：`w1-data`（基于 `main` 根提交切出）
-- **最新里程碑**：任务 `1.4`（数据下载）与 `1.1–1.3`（环境、仓库骨架、核心文档与自检）已全部完成
-- **远端仓库状态**：本地 `gh` CLI 已登录 GitHub 账号 `Mathekirtus`（SSH），暂未创建/推送远端仓（待用户确认后创建公开仓 `pneumonia-aid`）
+- **当前分支**：`w1-data`（已同步推送至 `origin/w1-data`）
+- **最新里程碑**：任务 `1.1–1.4`（含 GitHub 公开仓库、Milestones 与 Issue #1–#6）已全部完成
+- **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
 
@@ -50,6 +50,19 @@
 - **暂留未删文件**：原始数据集压缩包 `E:\datasets\chest_xray_pneumonia\chest-xray-pneumonia.zip`（2.294 GB）与 `raw\chest_xray\` 内的 `__MACOSX` / 嵌套 `chest_xray` 保留只读未删。
 
 #### 3. 下一步待办（精确衔接）
-1. **GitHub 远端关联**（需用户确认）：用 `gh` 或网页建公开仓库 `pneumonia-aid` 并关联 `origin`，推送 `main` 与 `w1-data`。
-2. **任务 1.5**：编写并运行 `scripts/check_raw.py`（统计 `sha1` 重复副本与冲突标签）与 `scripts/eda.py`（生成 4 张 EDA 图），回填 `D-03` 实测数据。
-3. **任务 1.6**：实现 `pneumo.data.parse`、`pneumo.data.build_splits` 与 `tests/test_data.py` 前半，产出 `splits_v1.csv` 与 `split_stats.json`，进入 **过目关 1** 等用户确认后冻结（tag `data-v1`）。
+1. **任务 1.5**：编写并运行 `scripts/check_raw.py`（统计 `sha1` 重复副本与冲突标签）与 `scripts/eda.py`（生成 4 张 EDA 图），回填 `D-03` 实测数据。
+2. **任务 1.6**：实现 `pneumo.data.parse`、`pneumo.data.build_splits` 与 `tests/test_data.py` 前半，产出 `splits_v1.csv` 与 `split_stats.json`，进入 **过目关 1** 等用户确认后冻结（tag `data-v1`）。
+
+---
+
+### [2026-12-16] Session 02 — GitHub 远端仓库、Milestones 与 Issues 初始化（任务 1.2 收尾）
+
+#### 1. 已完成工作
+- 创建公开 GitHub 仓库：https://github.com/Mathekirtus/pneumonia-aid （默认分支 `main`，可见性 `PUBLIC`）。
+- 关联 `origin`（`git@github.com:Mathekirtus/pneumonia-aid.git`），成功推送 `main`（`e64d86f`）与 `w1-data`（`3cfb85e`）。
+- 创建优先级标签：`P0`、`P1`、`P2`。
+- 创建 4 个 Milestones：`M1`（12-20）、`M2`（12-27）、`M3`（01-03）、`M4`（01-10）。
+- 创建 6 个总览 Issue（#1–#6），分别对应 `w1-data`、`w2-mvp`、`w2-exps-gradcam`、`w3-freeze-eval`、`w3-app-analysis`、`w4-docs-release`，并在 Issue #1 中已勾选 1.1–1.4。
+
+#### 2. 下一步待办
+- 留在 `w1-data` 分支继续完成 **W1 任务 1.5（`check_raw.py` + `eda.py`）与 1.6（`parse.py` + `build_splits.py` + `test_data.py` 前半）**，完成后停在 **过目关 1** 请用户验收再冻结 `data-v1`。
