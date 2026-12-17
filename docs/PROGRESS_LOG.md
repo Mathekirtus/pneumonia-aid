@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W1 收尾（任务 `1.7–1.8`）—— 缓存、Dataset 与训练引擎骨架
-- **当前分支**：`w2-mvp`（从 `main` @ `data-v1` 切出）
-- **最新里程碑**：**过目关 1 通过**，`w1-data` 已 Squash merge 入 `main` 并打冻结标签 **`data-v1`**（Issue #1 已关闭）
+- **当前阶段**：**M1（W1 全部任务 1.1–1.8）已提前 3 天完成** → 准备进入 **W2 任务 2.1–2.3（目标 12-23 MVP）**
+- **当前分支**：`w2-mvp`（已同步推送至 `origin/w2-mvp`，基线 `main` @ `data-v1` / `a77ec64`）
+- **最新里程碑**：**M1 全部达成**（`data-v1` 已冻结；缓存 `cache_256_v1.npz`、Dataset、SimpleCNN、训练引擎与 `--smoke` 全部验证通过）
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -94,3 +94,29 @@
 
 #### 3. 下一步待办（过目关 1 通过后）
 - 已于 2026-12-17 通过过目关 1：`w1-data` 合并入 `main`，推送冻结标签 `data-v1`，关闭 Issue #1，并切出分支 `w2-mvp` 执行任务 1.7–1.8。
+
+---
+
+### [2026-12-17] Session 04 — 过目关 1 冻结 `data-v1` + W1 任务 1.7 & 1.8 完成（M1 达成）
+
+#### 1. 冻结与分支演进
+- 创建并 Squash 合并 PR #7（`a77ec64`），自动关闭 Issue #1，删除远端/本地 `w1-data`。
+- 推送冻结标签 **`data-v1`** 至 `origin`，切出新开发分支 **`w2-mvp`**。
+
+#### 2. 任务 1.7 & 1.8 代码与实测结果
+- **`src/pneumo/data/{transforms.py, cache.py, dataset.py}`**：
+  - 实现 `load_and_standardize`（D-14：16/32 位灰度 min-max 归一防全白 + `max==min` 抛 `InvalidImageError`；RGBA/LA 黑底合成；P→RGB→L；双线性 256×256）与 `build_transforms`（D-05/D-07/D-16）。
+  - 生成 `E:\datasets\chest_xray_pneumonia\cache\cache_256_v1.npz`：`shape=(5824, 256, 256)`、`uint8`、**364.7 MB**、耗时 **28.2s**，采用定长 Unicode `image_ids`（规避 Pandas 3.x object dtype，100% 兼容 `np.load(..., allow_pickle=False)`）。
+  - 实现共享内存 `ChestXrayCache`、`ChestXrayDataset`（支持 `--smoke` 分层子采样防单类 AUC 异常与 `compute_balanced_class_weights`）。
+- **`src/pneumo/models/{simple_cnn.py, factory.py}` & `src/pneumo/training/{early_stop.py, engine.py, train.py}`**：
+  - `SimpleCNN` 参数量实测 **389,410（0.389M）**，保留池化前 `block4_relu`（28×28 非 inplace）作为 Grad-CAM 目标层；`factory.py` 已支持 `simple_cnn / resnet18 / mobilenet_v2` 与差分学习率分组。
+  - 训练引擎完整实现 `SequentialLR`（实测 30 epoch：`ep1=1.00e-4 → ep2=1.00e-3 → ep30=2.93e-6 → after30=0.00`）、`bf16` 混合精度、`EarlyStopping`、`history.csv` 与 `weights_only=True` 原生类型安全 Checkpoint。
+- **门禁与冒烟实测**：
+  - G0 快速门禁：`pytest -q -m "not gpu and not data and not slow"` → **6 passed**（2.40s）
+  - G1 全量数据门禁：`pytest -q tests/test_data.py` → **13 passed**（2.84s，含 16 位防白、除零异常、缓存与原图逐像素一致断言）
+  - `--smoke` GPU 冒烟（2 epoch，64 train + 64 val，RTX 5070 `bf16`）：Epoch 1 耗时 1.05s，Epoch 2 稳态 **0.15s**，峰值显存 **711 MB**；`best.pt` 经 `torch.load(..., weights_only=True)` 重载前向 `(2, 2)` 通过，无 CUDA 确定性警告刷屏。
+
+#### 3. 下一步待办（W2 任务 2.1–2.3 → 目标 12-23 过目关 2 MVP）
+1. **2.1**：补齐 `tests/test_models.py`（3 模型前向 shape、参数量、Grad-CAM 层、`weights_only=True` 重载输出一致 `atol=1e-5`）。
+2. **2.2**：实现 `pneumo.evaluation.{metrics, thresholds, evaluate, summarize}`（仅 Val 定 3 档阈值并回写 Checkpoint）。
+3. **2.3**：跑完 **Exp-1（SimpleCNN 基线，种子 42，完整 30 epoch/早停）** 实测每 epoch 耗时回填 D-12；实现 `pneumo.inference.{validate, api}` 极简版 + `tests/test_inference_api.py` 基础用例 + Streamlit 极简 MVP → 停在 **【过目关 2：MVP 首秀】**。
