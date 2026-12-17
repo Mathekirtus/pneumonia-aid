@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W1（12-14 ～ 12-20）—— 已到达 **【过目关 1：数据冻结验收】**
-- **当前分支**：`w1-data`（已同步推送至 `origin/w1-data`，待过目关 1 确认后合并 `main` 并打 tag `data-v1`）
-- **最新里程碑**：任务 `1.1–1.6`（代码、划分、5 张图、G0/G1 测试）全部完成，等待用户确认冻结 `data-v1`
+- **当前阶段**：W1 收尾（任务 `1.7–1.8`）—— 缓存、Dataset 与训练引擎骨架
+- **当前分支**：`w2-mvp`（从 `main` @ `data-v1` 切出）
+- **最新里程碑**：**过目关 1 通过**，`w1-data` 已 Squash merge 入 `main` 并打冻结标签 **`data-v1`**（Issue #1 已关闭）
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -93,5 +93,4 @@
   - G1 数据门禁：`pytest -q tests/test_data.py` → **8 passed**（1.48s）
 
 #### 3. 下一步待办（过目关 1 通过后）
-1. 将 `w1-data` 合并入 `main`（Squash merge / 关闭 Issue #1），打并推送冻结标签 **`data-v1`**。
-2. 切出分支 **`w2-mvp`**，推进 W1 收尾任务 **1.7（`load_and_standardize` + `cache_256_v1.npz` + `dataset.py` + `transforms.py` + 16 位测试）** 与 **1.8（`SimpleCNN` + 训练引擎骨架 + `--smoke`）**。
+- 已于 2026-12-17 通过过目关 1：`w1-data` 合并入 `main`，推送冻结标签 `data-v1`，关闭 Issue #1，并切出分支 `w2-mvp` 执行任务 1.7–1.8。

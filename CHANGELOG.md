@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 2026-12-17 (`data-v1` · `w1-data` 合并至 `main`，关闭 Issue #1)
+- **数据划分正式冻结（`data-v1`）**：通过过目关 1 验收；`splits_v1.csv`（5,824 张去重后图像，3,117 位独立病人，Train 4,159 / Val 833 / Test 832，阳性率差 ≤ 0.1pp，SHA1 `7b0a35eb7add8408f3db039bb98750a9631010c4`）已冻结入主分支。
+- **验证门禁**：G0 快速门禁 `2 passed`、G1 数据门禁 `8 passed`；5 张 EDA 与划分图目视核验通过。
+
 ### 2026-12-16 (`w1-data` · GitHub 远端仓初始化)
 - **GitHub 远端就绪**：创建公开仓库 `https://github.com/Mathekirtus/pneumonia-aid`，推送 `main` 与 `w1-data`，并按 §6.1 建好 `P0/P1/P2` 标签、M1–M4 Milestones 及 6 个阶段总览 Issue（#1–#6）。
 
