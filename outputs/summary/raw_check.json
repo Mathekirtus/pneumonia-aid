@@ -1,0 +1,272 @@
+{
+  "raw_root": "E:\\datasets\\chest_xray_pneumonia\\raw\\chest_xray",
+  "extra_entries_ignored": [
+    "__MACOSX",
+    "chest_xray"
+  ],
+  "non_image_files_ignored_count": 0,
+  "total_images": 5856,
+  "counts_by_orig_split_label": {
+    "train/NORMAL": 1341,
+    "train/PNEUMONIA": 3875,
+    "val/NORMAL": 8,
+    "val/PNEUMONIA": 8,
+    "test/NORMAL": 234,
+    "test/PNEUMONIA": 390
+  },
+  "count_mismatches": {},
+  "unreadable_count": 0,
+  "unreadable_samples": [],
+  "mode_distribution": {
+    "L": 5573,
+    "RGB": 283
+  },
+  "subtype_distribution": {
+    "normal": 1583,
+    "bacteria": 2780,
+    "virus": 1493
+  },
+  "resolution_stats": {
+    "width_min": 384,
+    "width_median": 1281,
+    "width_max": 2916,
+    "height_min": 127,
+    "height_median": 888,
+    "height_max": 2713
+  },
+  "patient_key_stats": {
+    "unique_patient_keys": 3118,
+    "unparsed_count": 0,
+    "unparsed_rate": 0.0,
+    "unparsed_examples": [],
+    "cross_orig_split_key_count": 170,
+    "cross_orig_split_by_namespace": {
+      "P": 170
+    },
+    "orig_train_test_overlap_keys": 170,
+    "orig_train_val_overlap_keys": 0,
+    "orig_val_test_overlap_keys": 0,
+    "multi_subtype_patient_keys": 979
+  },
+  "sha1_duplicate_stats": {
+    "unique_sha1_count": 5824,
+    "duplicate_group_count": 30,
+    "total_extra_duplicate_files": 32,
+    "label_conflict_group_count": 0,
+    "conflict_groups": [],
+    "duplicate_group_examples": [
+      {
+        "sha1": "13f41f7eb732c07ce0b4be4071866beecc464a08",
+        "count": 2,
+        "labels": [
+          "NORMAL"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/NORMAL/NORMAL2-IM-0587-0001-0001.jpeg",
+          "train/NORMAL/NORMAL2-IM-0587-0001-0002.jpeg"
+        ]
+      },
+      {
+        "sha1": "1b8a73f8dcba23d3bb9d3c10bdc66e9fb7e3313d",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1343_bacteria_3413.jpeg",
+          "train/PNEUMONIA/person1343_bacteria_3414.jpeg"
+        ]
+      },
+      {
+        "sha1": "21ef9f365ee2abb9efe87a9f2458f2d0681af1d6",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1481_bacteria_3866.jpeg",
+          "train/PNEUMONIA/person1481_bacteria_3867.jpeg"
+        ]
+      },
+      {
+        "sha1": "23d8c462d8303043bbca14808e4d8df8f7aff786",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person688_virus_1281.jpeg",
+          "train/PNEUMONIA/person688_virus_1282.jpeg"
+        ]
+      },
+      {
+        "sha1": "32b4ee34b0c9df8fa38eda5c9c12100b91d70156",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person162_virus_321.jpeg",
+          "train/PNEUMONIA/person162_virus_322.jpeg"
+        ]
+      },
+      {
+        "sha1": "39960d20d25509e93883dc828fbbb9912385d2a0",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "test"
+        ],
+        "rel_paths": [
+          "test/PNEUMONIA/person134_bacteria_643.jpeg",
+          "test/PNEUMONIA/person134_bacteria_644.jpeg"
+        ]
+      },
+      {
+        "sha1": "4571859fc375fbb902392371a1ec4b34e2252305",
+        "count": 2,
+        "labels": [
+          "NORMAL"
+        ],
+        "orig_splits": [
+          "test"
+        ],
+        "rel_paths": [
+          "test/NORMAL/NORMAL2-IM-0095-0001.jpeg",
+          "test/NORMAL/NORMAL2-IM-0096-0001.jpeg"
+        ]
+      },
+      {
+        "sha1": "46556936af0bc75674879e692462716a63207e72",
+        "count": 3,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person258_bacteria_1207.jpeg",
+          "train/PNEUMONIA/person258_bacteria_1208.jpeg",
+          "train/PNEUMONIA/person258_bacteria_1209.jpeg"
+        ]
+      },
+      {
+        "sha1": "4fd4402a938e17b6d3f0ea3405990c6f6cad7855",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "test"
+        ],
+        "rel_paths": [
+          "test/PNEUMONIA/person128_bacteria_606.jpeg",
+          "test/PNEUMONIA/person128_bacteria_607.jpeg"
+        ]
+      },
+      {
+        "sha1": "6428ee996a79e86db4f6c27ff61f4609c09e8c48",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1496_bacteria_3909.jpeg",
+          "train/PNEUMONIA/person1496_bacteria_3910.jpeg"
+        ]
+      },
+      {
+        "sha1": "720552920d1e33c51bb4cdca84d1d48573e3704b",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "test"
+        ],
+        "rel_paths": [
+          "test/PNEUMONIA/person1661_virus_2872.jpeg",
+          "test/PNEUMONIA/person1661_virus_2873.jpeg"
+        ]
+      },
+      {
+        "sha1": "7a3e3abf545eed945b49c605b8deb078606b2260",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1261_virus_2147.jpeg",
+          "train/PNEUMONIA/person1261_virus_2148.jpeg"
+        ]
+      },
+      {
+        "sha1": "7dd73e591dce19c958b55c5d8f2242804005754f",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1349_bacteria_3436.jpeg",
+          "train/PNEUMONIA/person1349_bacteria_3437.jpeg"
+        ]
+      },
+      {
+        "sha1": "7e5ba13f219788e5e30f2e98f49ace8ba4f060c7",
+        "count": 2,
+        "labels": [
+          "PNEUMONIA"
+        ],
+        "orig_splits": [
+          "train"
+        ],
+        "rel_paths": [
+          "train/PNEUMONIA/person1430_bacteria_3695.jpeg",
+          "train/PNEUMONIA/person1430_bacteria_3696.jpeg"
+        ]
+      },
+      {
+        "sha1": "88f3e00e5adbba4d47a85cad16c34efbcc5b0e27",
+        "count": 2,
+        "labels": [
+          "NORMAL"
+        ],
+        "orig_splits": [
+          "test"
+        ],
+        "rel_paths": [
+          "test/NORMAL/NORMAL2-IM-0173-0001-0001.jpeg",
+          "test/NORMAL/NORMAL2-IM-0173-0001-0002.jpeg"
+        ]
+      }
+    ]
+  },
+  "same_label_filename_collisions": 0
+}

@@ -1,0 +1,77 @@
+{
+  "chosen_seed": 2026,
+  "initial_seed": 2026,
+  "n_splits_test": 7,
+  "n_splits_val": 6,
+  "max_rate_diff": 0.03,
+  "total_images_after_dedup": 5824,
+  "total_patients_after_dedup": 3117,
+  "overall_positive_rate": 0.7289,
+  "overall_subtype_ratios": {
+    "normal": 0.2711,
+    "bacteria": 0.4739,
+    "virus": 0.255
+  },
+  "key_parsed_false_count": 0,
+  "multi_subtype_patients_after_dedup": 979,
+  "splits": {
+    "train": {
+      "num_images": 4159,
+      "image_ratio": 0.7141,
+      "num_patients": 2221,
+      "normal_count": 1128,
+      "pneumonia_count": 3031,
+      "positive_rate": 0.7288,
+      "subtype_counts": {
+        "bacteria": 1971,
+        "normal": 1128,
+        "virus": 1060
+      },
+      "subtype_ratios": {
+        "normal": 0.2712,
+        "bacteria": 0.4739,
+        "virus": 0.2549
+      }
+    },
+    "val": {
+      "num_images": 833,
+      "image_ratio": 0.143,
+      "num_patients": 447,
+      "normal_count": 226,
+      "pneumonia_count": 607,
+      "positive_rate": 0.7287,
+      "subtype_counts": {
+        "bacteria": 395,
+        "normal": 226,
+        "virus": 212
+      },
+      "subtype_ratios": {
+        "normal": 0.2713,
+        "bacteria": 0.4742,
+        "virus": 0.2545
+      }
+    },
+    "test": {
+      "num_images": 832,
+      "image_ratio": 0.1429,
+      "num_patients": 449,
+      "normal_count": 225,
+      "pneumonia_count": 607,
+      "positive_rate": 0.7296,
+      "subtype_counts": {
+        "bacteria": 394,
+        "normal": 225,
+        "virus": 213
+      },
+      "subtype_ratios": {
+        "normal": 0.2704,
+        "bacteria": 0.4736,
+        "virus": 0.256
+      }
+    }
+  },
+  "raw_total_images": 5856,
+  "duplicates_removed_count": 32,
+  "label_conflict_removed_count": 0,
+  "splits_csv_sha1": "7b0a35eb7add8408f3db039bb98750a9631010c4"
+}

@@ -1,0 +1,8 @@
+- [ ] 关联 Issue：Closes #
+- [ ] 快速门禁通过：`pytest -q -m "not gpu and not data and not slow"`
+- [ ] 本分支相关的完整测试通过（粘贴命令与结果摘要）
+- [ ] 未修改保护清单文件（`splits_v1.csv` / `SPLITS_SHA1.txt` / `interfaces.md`），或已在 `design-decisions.md` 记录并升级版本
+- [ ] 没有提交 `*.pt` / `*.npz` / 数据 / `kaggle.json`（`git status` 已检查）
+- [ ] 若影响实验结论或架构 → `docs/design-decisions.md` 已追加
+- [ ] `CHANGELOG.md` 与 `docs/PROGRESS_LOG.md` 已同步更新
+- [ ] 若改动运行方式 → `README.md` 已同步

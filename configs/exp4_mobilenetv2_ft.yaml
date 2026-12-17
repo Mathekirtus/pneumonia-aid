@@ -1,0 +1,9 @@
+_base_: "base_train.yaml"
+exp_id: "exp4"
+model:
+  name: "mobilenet_v2"
+  pretrained: true
+  dropout: 0.2
+augment: true
+loss:
+  class_weight: "balanced"

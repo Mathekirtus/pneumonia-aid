@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pneumo"
+version = "0.1.0"
+description = "Pneumonia-Aid: Deep Learning-Based Chest X-Ray Screening & Explainable Visualization System"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11,<3.12"
+authors = [
+  { name = "李健博", email = "ymqxljb@163.com" },
+]
+dependencies = [
+  "numpy",
+  "pandas",
+  "scipy",
+  "scikit-learn",
+  "matplotlib",
+  "seaborn",
+  "pillow",
+  "pyyaml",
+  "tqdm",
+  "streamlit",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "kaggle",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "gpu: 需要 CUDA",
+  "data: 需要 DATA_ROOT 与 splits_v1.csv",
+  "slow: 运行时间超过 30 秒",
+]
+filterwarnings = [
+  # 确定性模式下 AdaptiveAvgPool2d 反向无确定性实现，会逐 batch 报 UserWarning（属预期，见 docs/design-decisions.md D-12）
+  "ignore:.*adaptive_avg_pool2d_backward_cuda.*:UserWarning",
+]

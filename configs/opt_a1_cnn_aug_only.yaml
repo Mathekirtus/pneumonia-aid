@@ -1,0 +1,9 @@
+_base_: "base_train.yaml"
+exp_id: "opt_a1"
+model:
+  name: "simple_cnn"
+  pretrained: false
+  dropout: 0.3
+augment: true
+loss:
+  class_weight: null
