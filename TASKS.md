@@ -25,3 +25,10 @@
 - [x] **1.6**：`pneumo.data.parse` + `pneumo.data.build_splits` + `tests/test_data.py` 前半，通过 **过目关 1**，已合并 `main` 并打冻结标签 `data-v1`
 - [x] **1.7**：`load_and_standardize` + `cache.py`（`cache_256_v1.npz`, 364.7 MB）+ `dataset.py` + `transforms.py` + `tests/test_data.py` 后半（13/13 通过）
 - [x] **1.8**：`simple_cnn.py`（0.389M）+ `factory.py` + 训练引擎骨架（`SequentialLR` + `bf16` + `weights_only=True`）与 `--smoke` GPU 冒烟通过
+
+## W2 细项进度追踪
+
+- [x] **2.1**：训练引擎收尾（`sanitize_native` 修复 `np.float64` 子类坑 + Val 阈值自动回写）+ `tests/test_models.py`
+- [x] **2.2**：`pneumo.evaluation.{metrics, thresholds, evaluate, summarize}` + `tests/test_eval_explain.py` 前半
+- [ ] **2.3**：Exp-1（种子 42）完整训练 + `pneumo.inference` + `tests/test_inference_api.py` + Streamlit MVP + `ARCHITECTURE.md` 初稿（已完成并全绿，待 **过目关 2** 确认后合并 `main` 并打 tag `v0.1-mvp`）
+- [ ] **2.4–2.7**：Exp-2/3/4 首轮 + 自实现 Grad-CAM + 延迟基准 + 4 组×3 种子夜间批量（分支 `w2-exps-gradcam`，tag `v0.5-exps`）

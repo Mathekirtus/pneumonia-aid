@@ -30,6 +30,8 @@ from torch.utils.data import DataLoader
 from pneumo.config import REPO_ROOT, load_paths_config, load_yaml_config
 from pneumo.data.dataset import ChestXrayCache, ChestXrayDataset
 from pneumo.data.transforms import build_transforms
+from pneumo.evaluation.metrics import compute_metrics
+from pneumo.evaluation.thresholds import select_thresholds
 from pneumo.models.factory import build_model, count_params
 from pneumo.training.early_stop import EarlyStopping
 from pneumo.training.engine import (
@@ -306,6 +308,34 @@ def run_training(
                 "prob_pneumonia": best_val_probs.astype(float),
             }
         ).to_csv(run_dir / "val_predictions.csv", index=False, encoding="utf-8", lineterminator="\n")
+
+        # Select 3 operating thresholds strictly on Val (D-09) and write into best.pt & metrics_val.json
+        import json
+
+        val_thresholds = select_thresholds(best_val_labels, best_val_probs)
+        best_ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True)
+        best_ckpt["thresholds"] = sanitize_native(val_thresholds)
+        torch.save(best_ckpt, run_dir / "best.pt")
+
+        metrics_val = sanitize_native(
+            {
+                "run_id": run_dir.name,
+                "split": "val",
+                "thresholds": val_thresholds,
+                "at_balanced": compute_metrics(best_val_labels, best_val_probs, val_thresholds["balanced"]),
+                "at_high_sensitivity": compute_metrics(
+                    best_val_labels, best_val_probs, val_thresholds["high_sensitivity"]
+                ),
+                "at_high_specificity": compute_metrics(
+                    best_val_labels, best_val_probs, val_thresholds["high_specificity"]
+                ),
+                "at_0.5": compute_metrics(best_val_labels, best_val_probs, 0.5),
+            }
+        )
+        (run_dir / "metrics_val.json").write_text(
+            json.dumps(metrics_val, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        logger.info("Val thresholds saved to best.pt: %s", val_thresholds)
 
     logger.info("Training finished. Best val_roc_auc=%.4f at epoch %d -> %s", best_val_info["roc_auc"], best_val_info["epoch"], run_dir)
     return run_dir

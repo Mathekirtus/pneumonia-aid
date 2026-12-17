@@ -26,9 +26,12 @@ warnings.filterwarnings(
 
 
 def sanitize_native(obj: Any) -> Any:
-    """Recursively convert numpy/Path objects into pure Python primitives for weights_only=True."""
-    if obj is None or isinstance(obj, (bool, int, float, str)):
-        return obj
+    """Recursively convert numpy/Path objects into pure Python primitives for weights_only=True.
+
+    Note: np.float64 is a subclass of Python float, so check numpy types BEFORE built-in types!
+    """
+    if obj is None:
+        return None
     if isinstance(obj, np.bool_):
         return bool(obj)
     if isinstance(obj, np.integer):
@@ -37,6 +40,8 @@ def sanitize_native(obj: Any) -> Any:
         return float(obj)
     if isinstance(obj, np.ndarray):
         return obj.tolist()
+    if type(obj) in (bool, int, float, str):
+        return obj
     if isinstance(obj, Path):
         return str(obj)
     if isinstance(obj, dict):

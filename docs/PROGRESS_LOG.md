@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：**M1（W1 全部任务 1.1–1.8）已提前 3 天完成** → 准备进入 **W2 任务 2.1–2.3（目标 12-23 MVP）**
-- **当前分支**：`w2-mvp`（已同步推送至 `origin/w2-mvp`，基线 `main` @ `data-v1` / `a77ec64`）
-- **最新里程碑**：**M1 全部达成**（`data-v1` 已冻结；缓存 `cache_256_v1.npz`、Dataset、SimpleCNN、训练引擎与 `--smoke` 全部验证通过）
+- **当前阶段**：W2（12-21 ～ 12-27）—— **提前 6 天到达【过目关 2：MVP 首秀验收】**（原定 12-23）
+- **当前分支**：`w2-mvp`（已同步推送至 `origin/w2-mvp`，待过目关 2 确认后合并 `main` 并打 tag `v0.1-mvp`）
+- **最新里程碑**：任务 `2.1–2.3`（Exp-1 全量训练、Val 评估与汇总、推理契约、Streamlit MVP、27/27 全量测试）全部完成
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -117,6 +117,32 @@
   - `--smoke` GPU 冒烟（2 epoch，64 train + 64 val，RTX 5070 `bf16`）：Epoch 1 耗时 1.05s，Epoch 2 稳态 **0.15s**，峰值显存 **711 MB**；`best.pt` 经 `torch.load(..., weights_only=True)` 重载前向 `(2, 2)` 通过，无 CUDA 确定性警告刷屏。
 
 #### 3. 下一步待办（W2 任务 2.1–2.3 → 目标 12-23 过目关 2 MVP）
-1. **2.1**：补齐 `tests/test_models.py`（3 模型前向 shape、参数量、Grad-CAM 层、`weights_only=True` 重载输出一致 `atol=1e-5`）。
-2. **2.2**：实现 `pneumo.evaluation.{metrics, thresholds, evaluate, summarize}`（仅 Val 定 3 档阈值并回写 Checkpoint）。
-3. **2.3**：跑完 **Exp-1（SimpleCNN 基线，种子 42，完整 30 epoch/早停）** 实测每 epoch 耗时回填 D-12；实现 `pneumo.inference.{validate, api}` 极简版 + `tests/test_inference_api.py` 基础用例 + Streamlit 极简 MVP → 停在 **【过目关 2：MVP 首秀】**。
+- 已于 2026-12-17 全部完成并停在过目关 2。
+
+---
+
+### [2026-12-17] Session 05 — W2 任务 2.1–2.3 完成（Exp-1 全量训练 + 推理契约 + Streamlit MVP，停在过目关 2）
+
+#### 1. 已完成代码与产物
+- **`src/pneumo/evaluation/{metrics.py, thresholds.py, evaluate.py, summarize.py}`**：实现医学全指标（含 Sensitivity/Specificity）、仅 Val 3 档单调阈值选择（保证 `high_sensitivity <= balanced <= high_specificity`）、Val 自动评估回写 `best.pt` 及 `outputs/summary/experiments_summary{,_agg}.csv`。
+- **`src/pneumo/inference/{validate.py, api.py, __init__.py}`**：实现 §5.3 全套输入容错（20 MB / 128 px / 损坏图阻断；彩色/宽高比/16位/儿科域外提示）、共用 `load_and_standardize` + `eval_transform`（D-16 逐像素锁死）、GPU 异常 CPU 回退与 `decide()` 零重算分离。
+- **`src/pneumo/app/{texts.py, streamlit_app.py}`**：实现 Streamlit 极简 MVP（常驻免责横幅、真实权重缓存加载、会话推理缓存、阈值滑块与 3 档预设实时联动、概率柱状图与耗时拆分）。
+- **`tests/{test_models.py, test_eval_explain.py, test_inference_api.py}`**：补齐 4 文件完整骨架测试（含 `np.float64` 原生类型严检、D-16 逐像素一致锁、GPU 耗时 < 500 ms 断言）。
+- **`ARCHITECTURE.md`** 初稿、`README.md` MVP 运行说明、`docs/design-decisions.md`（回填 D-09、D-12）。
+
+#### 2. Exp-1 基线实测数据（`exp1_simple_cnn_s42_20261217-062949`，RTX 5070 `bf16`）
+- **算力实测（D-12）**：每 epoch **7.0–7.8 秒**，30 轮总计 **3.67 分钟**，峰值显存 **711 MB**。
+- **Val 验证集表现**（最佳 Epoch 28）：
+  - **Val ROC-AUC = `0.9876`** | **Val PR-AUC = `0.9888`**
+  - Val 平衡阈值 = **`0.8135`**（未加权 CE 受 72.9% 多数类偏置影响右移）：**Val Recall = `96.71%`**、**Val Specificity = `96.46%`**（单点即同时满足 ≥95% 召回与 ≥90% 特异约束）。
+- **真推理与前端实测**：
+  - `Val NORMAL` (`NORMAL_IM-0016-0001`)：`P(pneu)=0.0143` → `NORMAL`（冷启动 `223.9 ms` CUDA）
+  - `Val PNEUMONIA` (`PNEU_person1029_bacteria_2961`)：`P(pneu)=1.0000` → `PNEUMONIA`（热态 **`6.8 ms`** CUDA）
+  - Streamlit 无头 `AppTest` 启动 0 异常，正确加载 Exp-1 权重与默认阈值 `0.8135`。
+- **门禁状态**：
+  - G0 快速门禁：`pytest -q -m "not gpu and not data and not slow"` → **18 passed**（2.59s）
+  - G4 全量门禁：`pytest -q` → **27 passed**（3.60s）
+
+#### 3. 下一步待办（过目关 2 通过后）
+1. 将 `w2-mvp` 通过 PR Squash merge 合入 `main`（关闭 Issue #2），打并推送标签 **`v0.1-mvp`**。
+2. 切出 **`w2-exps-gradcam`** 分支，推进 **W2 任务 2.4–2.7**：Exp-2（增强+加权）、Exp-3（ResNet18 微调）、Exp-4（MobileNetV2 微调）首轮训练、自实现 Grad-CAM + `cam_roi_ratio` + 延迟基准 + `scripts/run_all_experiments.ps1`（4 组 × 3 种子 + Opt-A 批量）。
