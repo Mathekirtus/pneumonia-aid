@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W1 收尾（任务 `1.7–1.8`）—— 缓存、Dataset 与训练引擎骨架
-- **当前分支**：`w2-mvp`（从 `main` @ `data-v1` 切出）
-- **最新里程碑**：**过目关 1 通过**，`w1-data` 已 Squash merge 入 `main` 并打冻结标签 **`data-v1`**（Issue #1 已关闭）
+- **当前阶段**：W2 任务 `2.4–2.7` —— 4 组对比实验（× 3 种子）+ Opt-A 消融 + 自实现 Grad-CAM + 推理延迟基准
+- **当前分支**：`w2-exps-gradcam`（从 `main` @ `v0.1-mvp` 切出）
+- **最新里程碑**：**过目关 2 通过**，`w2-mvp` 已 Squash merge 入 `main` 并打标签 **`v0.1-mvp`**（Issue #2 已关闭）
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -94,3 +94,55 @@
 
 #### 3. 下一步待办（过目关 1 通过后）
 - 已于 2026-12-17 通过过目关 1：`w1-data` 合并入 `main`，推送冻结标签 `data-v1`，关闭 Issue #1，并切出分支 `w2-mvp` 执行任务 1.7–1.8。
+
+---
+
+### [2026-12-17] Session 04 — 过目关 1 冻结 `data-v1` + W1 任务 1.7 & 1.8 完成（M1 达成）
+
+#### 1. 冻结与分支演进
+- 创建并 Squash 合并 PR #7（`a77ec64`），自动关闭 Issue #1，删除远端/本地 `w1-data`。
+- 推送冻结标签 **`data-v1`** 至 `origin`，切出新开发分支 **`w2-mvp`**。
+
+#### 2. 任务 1.7 & 1.8 代码与实测结果
+- **`src/pneumo/data/{transforms.py, cache.py, dataset.py}`**：
+  - 实现 `load_and_standardize`（D-14：16/32 位灰度 min-max 归一防全白 + `max==min` 抛 `InvalidImageError`；RGBA/LA 黑底合成；P→RGB→L；双线性 256×256）与 `build_transforms`（D-05/D-07/D-16）。
+  - 生成 `E:\datasets\chest_xray_pneumonia\cache\cache_256_v1.npz`：`shape=(5824, 256, 256)`、`uint8`、**364.7 MB**、耗时 **28.2s**，采用定长 Unicode `image_ids`（规避 Pandas 3.x object dtype，100% 兼容 `np.load(..., allow_pickle=False)`）。
+  - 实现共享内存 `ChestXrayCache`、`ChestXrayDataset`（支持 `--smoke` 分层子采样防单类 AUC 异常与 `compute_balanced_class_weights`）。
+- **`src/pneumo/models/{simple_cnn.py, factory.py}` & `src/pneumo/training/{early_stop.py, engine.py, train.py}`**：
+  - `SimpleCNN` 参数量实测 **389,410（0.389M）**，保留池化前 `block4_relu`（28×28 非 inplace）作为 Grad-CAM 目标层；`factory.py` 已支持 `simple_cnn / resnet18 / mobilenet_v2` 与差分学习率分组。
+  - 训练引擎完整实现 `SequentialLR`（实测 30 epoch：`ep1=1.00e-4 → ep2=1.00e-3 → ep30=2.93e-6 → after30=0.00`）、`bf16` 混合精度、`EarlyStopping`、`history.csv` 与 `weights_only=True` 原生类型安全 Checkpoint。
+- **门禁与冒烟实测**：
+  - G0 快速门禁：`pytest -q -m "not gpu and not data and not slow"` → **6 passed**（2.40s）
+  - G1 全量数据门禁：`pytest -q tests/test_data.py` → **13 passed**（2.84s，含 16 位防白、除零异常、缓存与原图逐像素一致断言）
+  - `--smoke` GPU 冒烟（2 epoch，64 train + 64 val，RTX 5070 `bf16`）：Epoch 1 耗时 1.05s，Epoch 2 稳态 **0.15s**，峰值显存 **711 MB**；`best.pt` 经 `torch.load(..., weights_only=True)` 重载前向 `(2, 2)` 通过，无 CUDA 确定性警告刷屏。
+
+#### 3. 下一步待办（W2 任务 2.1–2.3 → 目标 12-23 过目关 2 MVP）
+- 已于 2026-12-17 全部完成并停在过目关 2。
+
+---
+
+### [2026-12-17] Session 05 — W2 任务 2.1–2.3 完成（Exp-1 全量训练 + 推理契约 + Streamlit MVP，停在过目关 2）
+
+#### 1. 已完成代码与产物
+- **`src/pneumo/evaluation/{metrics.py, thresholds.py, evaluate.py, summarize.py}`**：实现医学全指标（含 Sensitivity/Specificity）、仅 Val 3 档单调阈值选择（保证 `high_sensitivity <= balanced <= high_specificity`）、Val 自动评估回写 `best.pt` 及 `outputs/summary/experiments_summary{,_agg}.csv`。
+- **`src/pneumo/inference/{validate.py, api.py, __init__.py}`**：实现 §5.3 全套输入容错（20 MB / 128 px / 损坏图阻断；彩色/宽高比/16位/儿科域外提示）、共用 `load_and_standardize` + `eval_transform`（D-16 逐像素锁死）、GPU 异常 CPU 回退与 `decide()` 零重算分离。
+- **`src/pneumo/app/{texts.py, streamlit_app.py}`**：实现 Streamlit 极简 MVP（常驻免责横幅、真实权重缓存加载、会话推理缓存、阈值滑块与 3 档预设实时联动、概率柱状图与耗时拆分）。
+- **`tests/{test_models.py, test_eval_explain.py, test_inference_api.py}`**：补齐 4 文件完整骨架测试（含 `np.float64` 原生类型严检、D-16 逐像素一致锁、GPU 耗时 < 500 ms 断言）。
+- **`ARCHITECTURE.md`** 初稿、`README.md` MVP 运行说明、`docs/design-decisions.md`（回填 D-09、D-12）。
+
+#### 2. Exp-1 基线实测数据（`exp1_simple_cnn_s42_20261217-062949`，RTX 5070 `bf16`）
+- **算力实测（D-12）**：每 epoch **7.0–7.8 秒**，30 轮总计 **3.67 分钟**，峰值显存 **711 MB**。
+- **Val 验证集表现**（最佳 Epoch 28）：
+  - **Val ROC-AUC = `0.9876`** | **Val PR-AUC = `0.9888`**
+  - Val 平衡阈值 = **`0.8135`**（未加权 CE 受 72.9% 多数类偏置影响右移）：**Val Recall = `96.71%`**、**Val Specificity = `96.46%`**（单点即同时满足 ≥95% 召回与 ≥90% 特异约束）。
+- **真推理与前端实测**：
+  - `Val NORMAL` (`NORMAL_IM-0016-0001`)：`P(pneu)=0.0143` → `NORMAL`（冷启动 `223.9 ms` CUDA）
+  - `Val PNEUMONIA` (`PNEU_person1029_bacteria_2961`)：`P(pneu)=1.0000` → `PNEUMONIA`（热态 **`6.8 ms`** CUDA）
+  - Streamlit 无头 `AppTest` 启动 0 异常，正确加载 Exp-1 权重与默认阈值 `0.8135`。
+- **门禁状态**：
+  - G0 快速门禁：`pytest -q -m "not gpu and not data and not slow"` → **18 passed**（2.59s）
+  - G4 全量门禁：`pytest -q` → **27 passed**（3.60s）
+
+#### 3. 下一步待办（过目关 2 通过后）
+- 已于 2026-12-18 通过过目关 2：`w2-mvp` 合并入 `main`，推送 `v0.1-mvp` 标签，关闭 Issue #2，并切出分支 `w2-exps-gradcam` 执行任务 2.4–2.7。
+- 过目关 2 实测附记：用户在前端上传 Val 正常图 `IM-0022-0001.jpeg`（1300×617，宽高比 2.11）时命中 Exp-1 全验证集 8 张误报中的 #1（P=1.0000），与 W1 EDA 发现的宽高比偏置高度吻合；同时发现 `st.bar_chart` 暗色空白与 `100.0%` 过度自信展示问题，记入 W3 完整 UI 优化清单。

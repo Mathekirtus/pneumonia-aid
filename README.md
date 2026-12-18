@@ -30,6 +30,27 @@ python -m pip install -e .
 python scripts/check_env.py
 ```
 
+## 快速运行（MVP 端到端闭环）
+
+```powershell
+conda activate E:\conda\envs\pneumonia_proj
+Set-Location E:\dev\pneumonia-aid
+
+# 1. 生成 256x256 内存缓存（一次性，约 28 秒）
+python -m pneumo.data.cache --config configs/data.yaml
+
+# 2. 训练 Exp-1 基线（RTX 5070 约 3.7 分钟）并汇总 Val 指标
+python -m pneumo.training.train --config configs/exp1_cnn_baseline.yaml --seed 42
+python -m pneumo.evaluation.summarize
+
+# 3. 启动 Streamlit 交互前端
+streamlit run src/pneumo/app/streamlit_app.py
+
+# 4. 运行自动化门禁测试
+pytest -q -m "not gpu and not data and not slow"   # G0 快速门禁
+pytest -q                                          # G4 全量门禁（含 GPU & Data）
+```
+
 ## 目录导航
 
 - `configs/`：路径模板、数据划分配置与全部对比实验 YAML 配置
