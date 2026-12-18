@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W2（12-21 ～ 12-27）—— **提前 6 天到达【过目关 2：MVP 首秀验收】**（原定 12-23）
-- **当前分支**：`w2-mvp`（已同步推送至 `origin/w2-mvp`，待过目关 2 确认后合并 `main` 并打 tag `v0.1-mvp`）
-- **最新里程碑**：任务 `2.1–2.3`（Exp-1 全量训练、Val 评估与汇总、推理契约、Streamlit MVP、27/27 全量测试）全部完成
+- **当前阶段**：W2 任务 `2.4–2.7` —— 4 组对比实验（× 3 种子）+ Opt-A 消融 + 自实现 Grad-CAM + 推理延迟基准
+- **当前分支**：`w2-exps-gradcam`（从 `main` @ `v0.1-mvp` 切出）
+- **最新里程碑**：**过目关 2 通过**，`w2-mvp` 已 Squash merge 入 `main` 并打标签 **`v0.1-mvp`**（Issue #2 已关闭）
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -144,5 +144,5 @@
   - G4 全量门禁：`pytest -q` → **27 passed**（3.60s）
 
 #### 3. 下一步待办（过目关 2 通过后）
-1. 将 `w2-mvp` 通过 PR Squash merge 合入 `main`（关闭 Issue #2），打并推送标签 **`v0.1-mvp`**。
-2. 切出 **`w2-exps-gradcam`** 分支，推进 **W2 任务 2.4–2.7**：Exp-2（增强+加权）、Exp-3（ResNet18 微调）、Exp-4（MobileNetV2 微调）首轮训练、自实现 Grad-CAM + `cam_roi_ratio` + 延迟基准 + `scripts/run_all_experiments.ps1`（4 组 × 3 种子 + Opt-A 批量）。
+- 已于 2026-12-18 通过过目关 2：`w2-mvp` 合并入 `main`，推送 `v0.1-mvp` 标签，关闭 Issue #2，并切出分支 `w2-exps-gradcam` 执行任务 2.4–2.7。
+- 过目关 2 实测附记：用户在前端上传 Val 正常图 `IM-0022-0001.jpeg`（1300×617，宽高比 2.11）时命中 Exp-1 全验证集 8 张误报中的 #1（P=1.0000），与 W1 EDA 发现的宽高比偏置高度吻合；同时发现 `st.bar_chart` 暗色空白与 `100.0%` 过度自信展示问题，记入 W3 完整 UI 优化清单。

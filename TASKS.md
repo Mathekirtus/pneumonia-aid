@@ -30,5 +30,5 @@
 
 - [x] **2.1**：训练引擎收尾（`sanitize_native` 修复 `np.float64` 子类坑 + Val 阈值自动回写）+ `tests/test_models.py`
 - [x] **2.2**：`pneumo.evaluation.{metrics, thresholds, evaluate, summarize}` + `tests/test_eval_explain.py` 前半
-- [ ] **2.3**：Exp-1（种子 42）完整训练 + `pneumo.inference` + `tests/test_inference_api.py` + Streamlit MVP + `ARCHITECTURE.md` 初稿（已完成并全绿，待 **过目关 2** 确认后合并 `main` 并打 tag `v0.1-mvp`）
+- [x] **2.3**：Exp-1（种子 42）完整训练 + `pneumo.inference` + `tests/test_inference_api.py` + Streamlit MVP + `ARCHITECTURE.md` 初稿（已通过 **过目关 2**，合并 `main` 并打标签 `v0.1-mvp`）
 - [ ] **2.4–2.7**：Exp-2/3/4 首轮 + 自实现 Grad-CAM + 延迟基准 + 4 组×3 种子夜间批量（分支 `w2-exps-gradcam`，tag `v0.5-exps`）

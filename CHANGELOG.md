@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### 2026-12-18 (`v0.1-mvp` · `w2-mvp` 合并至 `main`，关闭 Issue #2)
+- **端到端 MVP 达成（`v0.1-mvp`，提前 5 天）**：完成 `load_and_standardize`（16 位安全）、`cache_256_v1.npz`（364.7 MB）、`SimpleCNN`（0.389M）、`SequentialLR` + `bf16` 训练引擎、Val 3 档阈值回写、`pneumo.inference` 推理契约与 Streamlit MVP 前端。
+- **Exp-1 基线实测（RTX 5070 `bf16`）**：30 轮 3.67 分钟、峰值显存 711 MB、Val ROC-AUC `0.9876`、PR-AUC `0.9888`、平衡阈值 `0.8135`（Recall `96.71%` / Spec `96.46%`）；热态单图推理 `6.8–10.7 ms`。
+- **验证门禁**：G0 `18 passed`、G4 全量 `27 passed`；Streamlit 真实上传推理验证通过。
+
 ### 2026-12-17 (`data-v1` · `w1-data` 合并至 `main`，关闭 Issue #1)
 - **数据划分正式冻结（`data-v1`）**：通过过目关 1 验收；`splits_v1.csv`（5,824 张去重后图像，3,117 位独立病人，Train 4,159 / Val 833 / Test 832，阳性率差 ≤ 0.1pp，SHA1 `7b0a35eb7add8408f3db039bb98750a9631010c4`）已冻结入主分支。
 - **验证门禁**：G0 快速门禁 `2 passed`、G1 数据门禁 `8 passed`；5 张 EDA 与划分图目视核验通过。
