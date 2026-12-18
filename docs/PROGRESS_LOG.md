@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W2 任务 `2.4–2.7` —— 4 组对比实验（× 3 种子）+ Opt-A 消融 + 自实现 Grad-CAM + 推理延迟基准
-- **当前分支**：`w2-exps-gradcam`（从 `main` @ `v0.1-mvp` 切出）
-- **最新里程碑**：**过目关 2 通过**，`w2-mvp` 已 Squash merge 入 `main` 并打标签 **`v0.1-mvp`**（Issue #2 已关闭）
+- **当前阶段**：W2 全部完成 → **提前 11 天到达【过目关 3：实验冻结验收】**（原定 12-29）
+- **当前分支**：`w2-exps-gradcam`（已推送至 `origin/w2-exps-gradcam`，待过目关 3 确认后合并 `main` 并打 `v0.5-exps` / `v0.9-exp-freeze` 解锁一次性 Test 评估）
+- **最新里程碑**：全部 **14 次实验（4 组 × 3 种子 + Opt-A 消融）**、自实现 Grad-CAM、GPU/CPU 延迟基准与 31/31 全量测试全部完成（严格仅 Val，Test 零接触）
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
@@ -146,3 +146,29 @@
 #### 3. 下一步待办（过目关 2 通过后）
 - 已于 2026-12-18 通过过目关 2：`w2-mvp` 合并入 `main`，推送 `v0.1-mvp` 标签，关闭 Issue #2，并切出分支 `w2-exps-gradcam` 执行任务 2.4–2.7。
 - 过目关 2 实测附记：用户在前端上传 Val 正常图 `IM-0022-0001.jpeg`（1300×617，宽高比 2.11）时命中 Exp-1 全验证集 8 张误报中的 #1（P=1.0000），与 W1 EDA 发现的宽高比偏置高度吻合；同时发现 `st.bar_chart` 暗色空白与 `100.0%` 过度自信展示问题，记入 W3 完整 UI 优化清单。
+
+---
+
+### [2026-12-18] Session 06 — 过目关 2 合并 `v0.1-mvp` + W2 任务 2.4–2.7 完成（14 次实验 + Grad-CAM + 延迟，停在过目关 3）
+
+#### 1. 合并与新代码产物
+- PR #8 Squash merge 入 `main`（`fe76f72`），关闭 Issue #2，推送 `v0.1-mvp` 标签；切出 `w2-exps-gradcam`。
+- `src/pneumo/explain/{gradcam.py, overlay.py}`：自实现 fp32 Grad-CAM（`forward hook` + `tensor.register_hook`，防 inplace ReLU 冲突与零梯度 NaN）、jet 原图叠加、`cam_roi_ratio` 与 `cam_corner_ratio`。
+- `src/pneumo/evaluation/latency.py`：GPU（CUDA 同步）与 CPU（8 线程）batch=1 warmup=20 / iters=200 延迟基准。
+- `scripts/run_all_experiments.ps1`：幂等全量批量实验脚本（4 组 × 3 种子 `[42, 2026, 7]` + Opt-A 种子 42）。
+- 补全 `tests/test_eval_explain.py`（3 模型 Grad-CAM + 零梯度 + hook 清理）与 `tests/test_inference_api.py`（`with_cam=True` 端到端与 GPU 耗时 < 500 ms）。
+- 补齐 `docs/design-decisions.md` 中的 D-10、D-11、D-12（全量算力）、D-13。
+
+#### 2. 全部 14 次实验 Val 实测汇总（`outputs/summary/experiments_summary_agg.csv`，严格 0 Test 接触）
+- `exp1`（SimpleCNN 基线，3 种子）：Val AUC **`0.9876 ± 0.0003`** | PR-AUC `0.9907 ± 0.0032` | F1 `0.9761 ± 0.0027` | 0.39M (1.5 MB) | GPU `0.50 ms` / CPU `5.84 ms`
+- `exp2`（SimpleCNN 增强+加权，3 种子）：Val AUC **`0.9859 ± 0.0008`** | PR-AUC **`0.9934 ± 0.0009`** | F1 `0.9681 ± 0.0057` | GPU `0.50 ms` / CPU `5.84 ms`
+- `exp3`（ResNet18 微调，3 种子）：Val AUC **`0.9952 ± 0.0007`** | PR-AUC **`0.9981 ± 0.0004`** | F1 `0.9783 ± 0.0070` | 11.18M (42.7 MB) | GPU `2.06 ms` / CPU `11.69 ms`
+- `exp4`（MobileNetV2 微调，3 种子）：Val AUC **`0.9949 ± 0.0003`** | PR-AUC **`0.9975 ± 0.0008`** | **F1 `0.9853 ± 0.0035`**（Recall `97.80%` / Spec `98.08%`）| **2.23M (8.7 MB)** | GPU `3.69 ms` / **CPU `7.96 ms`**
+- `opt_a1`（仅增强，s42）：Val AUC `0.9856` | PR-AUC `0.9925`；`opt_a2`（仅加权，s42）：Val AUC `0.9875` | PR-AUC `0.9941`
+- **Grad-CAM Val 目视核验（`outputs/figures/val_gradcam_check.png`）**：清晰捕捉到 `Exp-1` 盯电极片/导管/`R` 标记的捷径现象（`person1029` ROI 51%），而 `Exp-4 MobileNetV2` 稳定聚焦肺野实变区（ROI 75%）。
+- **门禁状态**：G4 全量 `pytest -q` → **31 passed**。
+
+#### 3. 下一步待办（过目关 3 通过后）
+1. 合并 `w2-exps-gradcam` 至 `main`（关闭 Issue #3），打 `v0.5-exps` 与实验冻结标签 **`v0.9-exp-freeze`**。
+2. 切出 `w3-freeze-eval`，编写并运行**唯一一次** `scripts/final_test_eval.py --all-runs`（带 `v0.9-exp-freeze` tag 门禁检查），生成全套报告图表 `scripts/make_figures.py` + `docs/report_assets.md` + 导出 8 张 Test 演示样例 `demo_samples/`。
+3. 切出 `w3-app-analysis`，升级 Streamlit 完整版（含 3 Tab、Grad-CAM 透明度滑块、模型切换、实验看板、修复 `st.bar_chart` 空白与 `>99.9%` 格式）并生成 20 张 Grad-CAM 人工复核拼图 → 停在 **【过目关 4】**。
