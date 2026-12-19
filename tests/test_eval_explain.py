@@ -5,12 +5,16 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import pytest
 import torch
+from PIL import Image
 from sklearn.metrics import accuracy_score, average_precision_score, f1_score, roc_auc_score
 
 from pneumo.evaluation.metrics import compute_metrics
 from pneumo.evaluation.thresholds import select_thresholds
-from pneumo.models.factory import build_model
+from pneumo.explain.gradcam import GradCAM
+from pneumo.explain.overlay import cam_corner_ratio, cam_roi_ratio, overlay_cam
+from pneumo.models.factory import build_model, get_gradcam_layer
 from pneumo.training.engine import build_scheduler
 
 
@@ -79,3 +83,45 @@ def test_warmup_cosine_scheduler_reaches_zero() -> None:
     assert math.isclose(epoch_lrs[1], init_lr, rel_tol=1e-6)
     assert epoch_lrs[-1] < 0.01 * init_lr
     assert abs(final_lr) < 1e-9
+
+
+@pytest.mark.parametrize("model_name", ["simple_cnn", "resnet18", "mobilenet_v2"])
+def test_gradcam_shape_range_and_hook_cleanup(model_name: str) -> None:
+    torch.manual_seed(0)
+    model = build_model(model_name, num_classes=2, pretrained=False, dropout=0.2).eval()
+    layer = get_gradcam_layer(model, model_name)
+    gcam = GradCAM(model, layer)
+
+    x = torch.randn(1, 3, 224, 224)
+    cam = gcam(x, class_idx=1, out_size=(224, 224))
+
+    assert cam.dtype == np.float32
+    assert cam.shape == (224, 224)
+    assert np.all(np.isfinite(cam))
+    assert float(cam.min()) >= 0.0 and float(cam.max()) <= 1.0
+    # Verify hooks were cleanly removed after call
+    assert len(layer._forward_hooks) == 0
+
+    # Verify overlay & ROI metrics
+    orig = Image.new("RGB", (320, 240), color=(100, 100, 100))
+    ov = overlay_cam(orig, cam, alpha=0.4)
+    assert ov.dtype == np.uint8
+    assert ov.shape == (240, 320, 3)
+    assert 0.0 <= cam_roi_ratio(cam) <= 1.0
+    assert 0.0 <= cam_corner_ratio(cam) <= 1.0
+
+
+def test_gradcam_zero_gradient_no_nan() -> None:
+    model = build_model("simple_cnn", num_classes=2, pretrained=False)
+    # Zero out final classifier weights so gradient w.r.t. activations is identically zero
+    with torch.no_grad():
+        for p in model.classifier.parameters():
+            p.zero_()
+    layer = get_gradcam_layer(model, "simple_cnn")
+    cam = GradCAM(model.eval(), layer)(torch.randn(1, 3, 224, 224), class_idx=1)
+    assert cam.shape == (224, 224)
+    assert np.all(np.isfinite(cam))
+    assert float(cam.max()) == 0.0
+    assert cam_roi_ratio(cam) == 0.0
+    assert cam_corner_ratio(cam) == 0.0
+

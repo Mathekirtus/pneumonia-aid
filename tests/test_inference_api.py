@@ -95,7 +95,7 @@ def test_predict_contract_keys_probs_and_warnings(dummy_ckpt_path: Path) -> None
     buf = io.BytesIO()
     Image.fromarray(arr, mode="RGB").save(buf, format="PNG")
 
-    res = predict(buf.getvalue(), bundle, with_cam=False)
+    res = predict(buf.getvalue(), bundle, with_cam=True)
     expected_keys = {
         "model_name",
         "prob_pneumonia",
@@ -116,6 +116,9 @@ def test_predict_contract_keys_probs_and_warnings(dummy_ckpt_path: Path) -> None
     assert 0.0 <= res["prob_pneumonia"] <= 1.0
     assert abs(res["probs"]["NORMAL"] + res["probs"]["PNEUMONIA"] - 1.0) < 1e-6
     assert res["pred_label"] in {"NORMAL", "PNEUMONIA"}
+    assert res["cam"] is not None and res["cam"].shape == (224, 224)
+    assert res["overlay"] is not None and res["overlay"].shape == (256, 256, 3)
+    assert res["cam_roi_ratio"] is not None and 0.0 <= res["cam_roi_ratio"] <= 1.0
     assert any("彩色" in w for w in res["warnings"])
 
 
@@ -142,7 +145,8 @@ def test_gpu_single_image_latency_under_500ms(dummy_ckpt_path: Path) -> None:
     bundle = load_bundle(dummy_ckpt_path, device="cuda")
     im = Image.fromarray(np.random.default_rng(0).integers(0, 255, (300, 300), dtype=np.uint8), mode="L")
     # Warmup once
-    _ = predict(im, bundle, with_cam=False)
-    res = predict(im, bundle, with_cam=False)
+    _ = predict(im, bundle, with_cam=True)
+    res = predict(im, bundle, with_cam=True)
     assert res["device"] == "cuda"
+    assert res["cam"] is not None and res["overlay"].shape == (300, 300, 3)
     assert res["latency_ms"]["total"] < 500.0
