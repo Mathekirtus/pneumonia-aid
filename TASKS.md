@@ -37,6 +37,6 @@
 
 - [x] **3.1**：`scripts/final_test_eval.py` 唯一一次 Test 集评估 + 4 个代表性权重打包 + 汇总表回填（`Test 评估执行于 2026-12-19 f28471e`）
 - [x] **3.2**：`scripts/make_figures.py`（12 张核心图 + 全量 Test Grad-CAM ROI 统计）+ `docs/report_assets.md` + `scripts/export_demo_samples.py`（8 张脱敏 Test 样例）
-- [ ] **3.3**：Streamlit 完整版（3 Tab + 模型切换 + Grad-CAM 透明度 + 看板 + 合规页 + 修复柱状图与 `>99.9%`）
-- [ ] **3.4**：`scripts/failure_gallery.py`（FN/FP 画廊 + 20 张人工复核拼图）
-- [ ] **3.5**：§5.5 手工验收 + CPU 回退自检 + 全量 G4 门禁 → **过目关 4**
+- [x] **3.3**：Streamlit 完整版（3 Tab + 4 模型切换 + Grad-CAM 透明度实时重绘 + 联动实验看板 + 失败案例交互画廊 + 合规页 + 修复柱状图与 `>99.9%`）
+- [x] **3.4**：`scripts/failure_gallery.py`（30 例 FN/FP 画廊 + 20 张 Grad-CAM 人工复核拼图与空白评分表）
+- [x] **3.5**：GPU/CPU 双模式无头 `AppTest` + G4 全量门禁 `31 passed` → 停在 **过目关 4**（待用户目视验收 UI 与填写 20 图人工打分）
