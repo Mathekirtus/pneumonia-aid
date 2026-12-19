@@ -1,0 +1,47 @@
+{
+  "selection_rule": "Highest Val ROC-AUC seed per experiment group (strictly Val-selected, zero Test peeking)",
+  "freeze_tag": "v0.9-exp-freeze",
+  "freeze_commit": "f28471e",
+  "models": {
+    "exp1": {
+      "filename": "exp1_simple_cnn.pt",
+      "run_id": "exp1_simple_cnn_s7_20261218-070544",
+      "model_name": "simple_cnn",
+      "seed": 7,
+      "val_roc_auc": 0.9879,
+      "test_roc_auc": 0.9909,
+      "size_mb": 1.5,
+      "sha256": "e6009777451a7a0c788da61db11d40ae0c95f9dd6df3521094bb1662e73b2ea7"
+    },
+    "exp2": {
+      "filename": "exp2_cnn_aug_wce.pt",
+      "run_id": "exp2_simple_cnn_s2026_20261218-065342",
+      "model_name": "simple_cnn",
+      "seed": 2026,
+      "val_roc_auc": 0.9867,
+      "test_roc_auc": 0.9892,
+      "size_mb": 1.5,
+      "sha256": "f140ae757df32c1dac07fdf1ddb60c47eafb925481def34779a010f47ad6ebc4"
+    },
+    "exp3": {
+      "filename": "exp3_resnet18.pt",
+      "run_id": "exp3_resnet18_s2026_20261218-065855",
+      "model_name": "resnet18",
+      "seed": 2026,
+      "val_roc_auc": 0.9957,
+      "test_roc_auc": 0.9939,
+      "size_mb": 42.71,
+      "sha256": "bccc7e854302b66bd86834eaff5d68a3d86d63fc92d40e0747cef783273cb2ba"
+    },
+    "exp4": {
+      "filename": "exp4_mobilenet_v2.pt",
+      "run_id": "exp4_mobilenet_v2_s42_20261218-064534",
+      "model_name": "mobilenet_v2",
+      "seed": 42,
+      "val_roc_auc": 0.9952,
+      "test_roc_auc": 0.994,
+      "size_mb": 8.7,
+      "sha256": "a6d62840f9d9fbf8f752c9376b9edf47de0a9f3306d966436741246fabe223d9"
+    }
+  }
+}

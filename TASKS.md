@@ -35,8 +35,8 @@
 
 ## W3 细项进度追踪
 
-- [ ] **3.1**：`scripts/final_test_eval.py` 唯一一次 Test 集评估 + 4 个代表性权重打包 + 汇总表回填
-- [ ] **3.2**：`scripts/make_figures.py`（9 张核心图）+ `docs/report_assets.md` + `scripts/export_demo_samples.py`（8 张 Test 样例）
+- [x] **3.1**：`scripts/final_test_eval.py` 唯一一次 Test 集评估 + 4 个代表性权重打包 + 汇总表回填（`Test 评估执行于 2026-12-19 f28471e`）
+- [x] **3.2**：`scripts/make_figures.py`（12 张核心图 + 全量 Test Grad-CAM ROI 统计）+ `docs/report_assets.md` + `scripts/export_demo_samples.py`（8 张脱敏 Test 样例）
 - [ ] **3.3**：Streamlit 完整版（3 Tab + 模型切换 + Grad-CAM 透明度 + 看板 + 合规页 + 修复柱状图与 `>99.9%`）
 - [ ] **3.4**：`scripts/failure_gallery.py`（FN/FP 画廊 + 20 张人工复核拼图）
 - [ ] **3.5**：§5.5 手工验收 + CPU 回退自检 + 全量 G4 门禁 → **过目关 4**

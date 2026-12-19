@@ -1,0 +1,23 @@
+{
+  "executed_at": "2026-12-19T19:39:28+08:00",
+  "freeze_tag": "v0.9-exp-freeze",
+  "freeze_commit": "f28471e",
+  "head_commit": "f28471e",
+  "num_runs_evaluated": 14,
+  "runs": [
+    "exp1_simple_cnn_s2026_20261218-064956",
+    "exp1_simple_cnn_s42_20261217-062949",
+    "exp1_simple_cnn_s7_20261218-070544",
+    "exp2_simple_cnn_s2026_20261218-065342",
+    "exp2_simple_cnn_s42_20261218-063835",
+    "exp2_simple_cnn_s7_20261218-070841",
+    "exp3_resnet18_s2026_20261218-065855",
+    "exp3_resnet18_s42_20261218-064315",
+    "exp3_resnet18_s7_20261218-071419",
+    "exp4_mobilenet_v2_s2026_20261218-070153",
+    "exp4_mobilenet_v2_s42_20261218-064534",
+    "exp4_mobilenet_v2_s7_20261218-071609",
+    "opt_a1_simple_cnn_s42_20261218-071919",
+    "opt_a2_simple_cnn_s42_20261218-072455"
+  ]
+}

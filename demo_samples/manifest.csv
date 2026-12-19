@@ -1,0 +1,9 @@
+file,image_id,true_label,subtype,prob_pneumonia_exp4,category,note,source
+sample_01.jpeg,NORMAL_IM-0712-0001,NORMAL,normal,0.0,typical_normal,典型正常胸片（真阴性，宽高比 1.21）,"Kermany et al. 2018, CC BY 4.0"
+sample_02.jpeg,NORMAL_NORMAL2-IM-0838-0001,NORMAL,normal,0.0,typical_normal,典型正常胸片（真阴性，宽高比 1.24）,"Kermany et al. 2018, CC BY 4.0"
+sample_03.jpeg,PNEU_person959_bacteria_2884,PNEUMONIA,bacteria,1.0,typical_pneumonia_bacteria,典型细菌性肺炎（真阳性，高置信度）,"Kermany et al. 2018, CC BY 4.0"
+sample_04.jpeg,PNEU_person1003_virus_1685,PNEUMONIA,virus,1.0,typical_pneumonia_virus,典型病毒性肺炎（真阳性，高置信度）,"Kermany et al. 2018, CC BY 4.0"
+sample_05.jpeg,NORMAL_NORMAL2-IM-1406-0001,NORMAL,normal,0.2037,borderline,边界样本（概率 0.204，接近阈值 0.20，拖动滑块可翻转结论）,"Kermany et al. 2018, CC BY 4.0"
+sample_06.jpeg,PNEU_person1182_virus_2017,PNEUMONIA,virus,0.2193,borderline,边界样本（概率 0.219，接近阈值 0.20，拖动滑块可翻转结论）,"Kermany et al. 2018, CC BY 4.0"
+sample_07.jpeg,PNEU_person293_bacteria_1379,PNEUMONIA,bacteria,0.179,false_negative,典型漏诊案例（FN，bacteria 亚型，可用于演示高敏感阈值能否救回）,"Kermany et al. 2018, CC BY 4.0"
+sample_08.jpeg,NORMAL_NORMAL2-IM-0659-0001,NORMAL,normal,0.9985,false_positive,典型误报案例（FP，宽高比 1.21，用于展示 Grad-CAM 关注区异常）,"Kermany et al. 2018, CC BY 4.0"

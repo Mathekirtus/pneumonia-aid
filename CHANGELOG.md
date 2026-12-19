@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### 2026-12-19 (`w3-freeze-eval` 合并至 `main`，关闭 Issue #4)
+- **唯一一次封存 Test 集评估（严格遵循 §4.6 纪律）**：`Test 评估执行于 2026-12-19 f28471e`（`v0.9-exp-freeze` 冻结门禁校验通过，对全部 14 次受控训练完成 Test 评估与 1,000 次 bootstrap 95% CI 估计）。
+  - `Exp-1 SimpleCNN`（3 种子）：Test ROC-AUC `0.9921 ± 0.0011`，PR-AUC `0.9970`，Recall `95.06%`，Spec `95.70%`，F1 `96.68%`
+  - `Exp-2 SimpleCNN+Aug+WCE`（3 种子）：Test ROC-AUC `0.9880 ± 0.0013`，PR-AUC `0.9953`，Recall `93.63%`，Spec `95.41%`，F1 `95.86%`
+  - `Exp-3 ResNet18`（3 种子）：Test ROC-AUC `0.9942 ± 0.0004`，PR-AUC `0.9978`，Recall `96.43%`，Spec `97.04%`，F1 `97.63%`
+  - `Exp-4 MobileNetV2`（3 种子）：Test ROC-AUC **`0.9951 ± 0.0009`**，PR-AUC **`0.9982`**，Recall `95.77%`，Spec `96.89%`，F1 `97.26%`
+- **Release 代表性权重打包（按最高 Val AUC 选出，总计 54.41 MB）**：`outputs/release_weights/{exp1_simple_cnn,exp2_cnn_aug_wce,exp3_resnet18,exp4_mobilenet_v2}.pt` + `outputs/summary/release_weights_manifest.json` + `outputs/summary/test_eval_audit.json`。
+- **全套实验图表与脱敏样例**：`scripts/make_figures.py` 自动生成 12 张出版级图表与全量 Test（N=832）三架构 Grad-CAM 肺野/四角能量统计 `cam_roi_stats.csv`，更新 `docs/report_assets.md`；`scripts/export_demo_samples.py` 导出 8 张脱敏 Test 演示样例至 `demo_samples/`。
+
 ### 2026-12-19 (`v0.5-exps` & `v0.9-exp-freeze` · `w2-exps-gradcam` 合并至 `main`，关闭 Issue #3)
 - **实验正式冻结（`v0.9-exp-freeze`，提前 10 天）**：通过过目关 3 全量 Val 体检（14 次受控实验 0 失败、0 异常种子，Val ROC-AUC：Exp-1 `0.9876±0.0003`、Exp-2 `0.9859±0.0008`、Exp-3 ResNet18 `0.9952±0.0007`、Exp-4 MobileNetV2 `0.9949±0.0003` & F1 `0.9853±0.0035`）。
 - **新增核心模块**：自实现 fp32 Grad-CAM（`explain/{gradcam,overlay}.py`）、GPU/CPU 单图延迟基准（`evaluation/latency.py`）、幂等批量训练脚本（`scripts/run_all_experiments.ps1`）及 D-10/D-11/D-13 决策留痕；G4 全量门禁 `31 passed`。
