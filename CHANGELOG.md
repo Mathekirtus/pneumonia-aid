@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### 2026-12-19 (`v0.5-exps` & `v0.9-exp-freeze` · `w2-exps-gradcam` 合并至 `main`，关闭 Issue #3)
+- **实验正式冻结（`v0.9-exp-freeze`，提前 10 天）**：通过过目关 3 全量 Val 体检（14 次受控实验 0 失败、0 异常种子，Val ROC-AUC：Exp-1 `0.9876±0.0003`、Exp-2 `0.9859±0.0008`、Exp-3 ResNet18 `0.9952±0.0007`、Exp-4 MobileNetV2 `0.9949±0.0003` & F1 `0.9853±0.0035`）。
+- **新增核心模块**：自实现 fp32 Grad-CAM（`explain/{gradcam,overlay}.py`）、GPU/CPU 单图延迟基准（`evaluation/latency.py`）、幂等批量训练脚本（`scripts/run_all_experiments.ps1`）及 D-10/D-11/D-13 决策留痕；G4 全量门禁 `31 passed`。
+
 ### 2026-12-18 (`v0.1-mvp` · `w2-mvp` 合并至 `main`，关闭 Issue #2)
 - **端到端 MVP 达成（`v0.1-mvp`，提前 5 天）**：完成 `load_and_standardize`（16 位安全）、`cache_256_v1.npz`（364.7 MB）、`SimpleCNN`（0.389M）、`SequentialLR` + `bf16` 训练引擎、Val 3 档阈值回写、`pneumo.inference` 推理契约与 Streamlit MVP 前端。
 - **Exp-1 基线实测（RTX 5070 `bf16`）**：30 轮 3.67 分钟、峰值显存 711 MB、Val ROC-AUC `0.9876`、PR-AUC `0.9888`、平衡阈值 `0.8135`（Recall `96.71%` / Spec `96.46%`）；热态单图推理 `6.8–10.7 ms`。

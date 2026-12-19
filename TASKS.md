@@ -7,8 +7,8 @@
 
 - [x] **M1（W1：12-14 ～ 12-20）**：环境就绪 + 仓库与核心文档 + 数据去重/病人级划分冻结（`data-v1`）+ 内存缓存与训练引擎骨架
   - 分支：`w1-data`（PR #7 已合，Issue #1 已关）→ `w2-mvp`（1.7–1.8 已合入分支）
-- [ ] **M2（W2：12-21 ～ 12-27）**：**12-23 端到端 MVP（`v0.1-mvp`）** + 4 组实验首轮 + Grad-CAM + 12-27 夜间批量（`v0.5-exps`）
-  - 分支：`w2-mvp`（#2 后半）→ `w2-exps-gradcam`（#3）
+- [x] **M2（W2：12-21 ～ 12-27）**：**12-23 端到端 MVP（`v0.1-mvp`）** + 4 组实验首轮 + Grad-CAM + 14 次批量训练（`v0.5-exps` / `v0.9-exp-freeze`）
+  - 分支：`w2-mvp`（PR #8 已合，Issue #2 已关）→ `w2-exps-gradcam`（已通过过目关 3，合并关闭 Issue #3）
 - [ ] **M3（W3：12-28 ～ 01-03）**：多种子聚合 + **12-29 实验冻结与一次性 Test 评估（`v0.9-exp-freeze`）** + 全部图表 + 完整 Streamlit UI + 失败案例分析（20 张人工复核）
   - 分支：`w3-freeze-eval`（#4）→ `w3-app-analysis`（#5）
 - [ ] **M4（W4：01-04 ～ 01-10）**：PDF 报告（5–8 页正文 + 附录 4 项）+ 实操视频（3–5 分钟，≤ 85 MB）+ G5 干净复现演练 + GitHub Release `v1.0`
@@ -31,4 +31,12 @@
 - [x] **2.1**：训练引擎收尾（`sanitize_native` 修复 `np.float64` 子类坑 + Val 阈值自动回写）+ `tests/test_models.py`
 - [x] **2.2**：`pneumo.evaluation.{metrics, thresholds, evaluate, summarize}` + `tests/test_eval_explain.py` 前半
 - [x] **2.3**：Exp-1（种子 42）完整训练 + `pneumo.inference` + `tests/test_inference_api.py` + Streamlit MVP + `ARCHITECTURE.md` 初稿（已通过 **过目关 2**，合并 `main` 并打标签 `v0.1-mvp`）
-- [x] **2.4–2.7**：Exp-2/3/4 首轮 + 自实现 Grad-CAM + GPU/CPU 延迟基准 + **4 组×3 种子 + Opt-A 共 14 次批量训练**已完成（0 失败，严格仅 Val；待 **过目关 3** 确认后合并 `w2-exps-gradcam` 并打 `v0.9-exp-freeze` 解锁一次性 Test 评估）
+- [x] **2.4–2.7**：Exp-2/3/4 首轮 + 自实现 Grad-CAM + GPU/CPU 延迟基准 + **4 组×3 种子 + Opt-A 共 14 次批量训练**全部通过 **过目关 3**，合并 `main` 并打 `v0.5-exps` 与 `v0.9-exp-freeze`
+
+## W3 细项进度追踪
+
+- [ ] **3.1**：`scripts/final_test_eval.py` 唯一一次 Test 集评估 + 4 个代表性权重打包 + 汇总表回填
+- [ ] **3.2**：`scripts/make_figures.py`（9 张核心图）+ `docs/report_assets.md` + `scripts/export_demo_samples.py`（8 张 Test 样例）
+- [ ] **3.3**：Streamlit 完整版（3 Tab + 模型切换 + Grad-CAM 透明度 + 看板 + 合规页 + 修复柱状图与 `>99.9%`）
+- [ ] **3.4**：`scripts/failure_gallery.py`（FN/FP 画廊 + 20 张人工复核拼图）
+- [ ] **3.5**：§5.5 手工验收 + CPU 回退自检 + 全量 G4 门禁 → **过目关 4**

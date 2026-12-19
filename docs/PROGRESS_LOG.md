@@ -6,9 +6,9 @@
 
 ## 当前项目快照（随时更新）
 
-- **当前阶段**：W2 全部完成 → **提前 11 天到达【过目关 3：实验冻结验收】**（原定 12-29）
-- **当前分支**：`w2-exps-gradcam`（已推送至 `origin/w2-exps-gradcam`，待过目关 3 确认后合并 `main` 并打 `v0.5-exps` / `v0.9-exp-freeze` 解锁一次性 Test 评估）
-- **最新里程碑**：全部 **14 次实验（4 组 × 3 种子 + Opt-A 消融）**、自实现 Grad-CAM、GPU/CPU 延迟基准与 31/31 全量测试全部完成（严格仅 Val，Test 零接触）
+- **当前阶段**：W3（12-28 ～ 01-03）—— 一次性 Test 评估、自动出图、完整版前端与失败分析
+- **当前分支**：`w3-freeze-eval`（从 `main` @ `v0.9-exp-freeze` 切出）
+- **最新里程碑**：**过目关 3 通过**，`w2-exps-gradcam` 合并入 `main`（Issue #3 已关），推送 **`v0.5-exps`** 与实验冻结标签 **`v0.9-exp-freeze`**
 - **远端仓库地址**：https://github.com/Mathekirtus/pneumonia-aid （`PUBLIC`，SSH：`git@github.com:Mathekirtus/pneumonia-aid.git`）
 - **下一硬节点**：**12-18 数据冻结（tag `data-v1`）** → **12-23 MVP（tag `v0.1-mvp`）** → **01-11 最终提交**
 - **总项目规划书**：`E:\Z big homework doc\AI course project\project schdule\总项目规划书_胸部X光肺炎辅助筛查系统.md`（v1.1）
