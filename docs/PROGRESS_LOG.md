@@ -172,3 +172,21 @@
 1. 合并 `w2-exps-gradcam` 至 `main`（关闭 Issue #3），打 `v0.5-exps` 与实验冻结标签 **`v0.9-exp-freeze`**。
 2. 切出 `w3-freeze-eval`，编写并运行**唯一一次** `scripts/final_test_eval.py --all-runs`（带 `v0.9-exp-freeze` tag 门禁检查），生成全套报告图表 `scripts/make_figures.py` + `docs/report_assets.md` + 导出 8 张 Test 演示样例 `demo_samples/`。
 3. 切出 `w3-app-analysis`，升级 Streamlit 完整版（含 3 Tab、Grad-CAM 透明度滑块、模型切换、实验看板、修复 `st.bar_chart` 空白与 `>99.9%` 格式）并生成 20 张 Grad-CAM 人工复核拼图 → 停在 **【过目关 4】**。
+
+---
+
+### [2026-12-19] Session 07 — 过目关 3 冻结 + W3 任务 3.1 & 3.2（唯一一次 Test 评估 + 12 张实验图表 + 8 张脱敏演示样例）
+
+#### 1. 合并冻结与封存评估产物
+- PR #9 Squash merge 入 `main`（`f28471e`），关闭 Issue #3，推送 `v0.5-exps` 与 `v0.9-exp-freeze` 标签；切出 `w3-freeze-eval`。
+- `scripts/final_test_eval.py --all-runs`：`Test 评估执行于 2026-12-19 f28471e`（校验 `v0.9-exp-freeze` 存在且工作树无实验源码变更），生成全部 14 次 runs 的 `metrics_test.json` / `predictions_test.csv`、聚合汇总表 `outputs/summary/experiments_summary{,_agg}.csv`、`test_eval_audit.json`、`release_weights_manifest.json` 及 4 个按最高 Val AUC 选出的代表性权重（合计 54.41 MB，位于 `outputs/release_weights/`，git-ignored）。
+- `scripts/export_demo_samples.py`：从 Test 集导出 8 张匿名演示样本（`demo_samples/sample_01.jpeg`..`sample_08.jpeg` + `manifest.csv`，覆盖 2 张正常、1 张细菌、1 张病毒、2 张边界、1 张 FN、1 张 FP）。
+- `scripts/make_figures.py`：生成 12 张出版级 PNG 图表、全量 Test（N=832 × 3 架构）Grad-CAM 空间能量统计 `outputs/summary/cam_roi_stats.csv`，以及 `docs/report_assets.md`；全部图表均经 `read_file` 逐张目检并修复了柱顶误差棒重叠、图例遮挡与总标题间距问题。
+
+#### 2. 独立测试集（Test, N=832）核心实测数据（使用 Val 冻结平衡阈值）
+- `Exp-1 SimpleCNN`（3 种子）：Test ROC-AUC `0.9921 ± 0.0011` | PR-AUC `0.9970` | Recall `95.06%` | Spec `95.70%` | F1 `96.68%` | 细菌 `96.4%` vs 病毒 `92.6%`
+- `Exp-2 SimpleCNN+Aug+WCE`（3 种子）：Test ROC-AUC `0.9880 ± 0.0013` | PR-AUC `0.9953` | Recall `93.63%` | Spec `95.41%` | F1 `95.86%` | 细菌 `95.0%` vs 病毒 `91.1%`
+- `Exp-3 ResNet18`（3 种子）：Test ROC-AUC `0.9942 ± 0.0004` | PR-AUC `0.9978` | Recall `96.43%` | Spec `97.04%` | F1 `97.63%` | 细菌 `97.3%` vs 病毒 `94.8%`
+- `Exp-4 MobileNetV2`（3 种子）：Test ROC-AUC **`0.9951 ± 0.0009`** | PR-AUC **`0.9982`** | Recall `95.77%` | Spec `96.89%` | F1 `97.26%` | 细菌 `96.8%` vs 病毒 `93.9%`
+- `Opt-A1`（仅增强 s42）：Test AUC `0.9888`；`Opt-A2`（仅加权 s42）：Test AUC `0.9915`（拆解确认数据增强是 SimpleCNN AUC 微降主因，WCE 仅略改变概率偏置）。
+- **Grad-CAM 全量 Test 捷径定量证据（`fig_cam_roi_box.png`）**：`Exp-4 MobileNetV2` 四角 15% 边缘伪影区能量占比中位数显著最低（~2.9% vs `Exp-1` ~7.8% / 错误样本 10.4%），同时中央肺野能量占比中位数最高（~77.5%）。
