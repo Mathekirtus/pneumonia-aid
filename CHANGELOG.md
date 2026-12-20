@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### 2026-12-20 (`w3-app-analysis` 合并至 `main`，关闭 Issue #5，通过过目关 4)
+- **完整 3-Tab 黑曜石悬浮风格 Streamlit 应用**：新增 `.streamlit/config.toml`、`src/pneumo/app/{styles.py, ui_components.py}` 并升级 `streamlit_app.py` / `texts.py`，建立语义分色字体层级、暗色原生 Matplotlib 水平概率图+阈值线、`>99.9% / <0.1%` 概率截断、4 个 Release 模型切换、8 例脱敏 Test 演示样例（含盲测标签开关）、Grad-CAM 透明度实时重绘（与阈值滑块同享零 GPU 重算）、实时实验对比看板与 30 例交互失败画廊。
+- **20 张 Grad-CAM 人工盲审完成（学术诚信，用户亲评并复核定稿）**：`outputs/summary/manual_review_20.csv`（A=3 / 15%、B=12 / 60%、C=5 / 25%、D=0）；预测正确组（TP+TN, N=10）伪影率 **`0%`**，预测错误组（FP+FN, N=10）伪影率 **`50%`**（其中 FN 漏诊组 C 高达 **`80%`**），并补全 20 条解剖/伪影图注。
+- **验证门禁**：G4 `pytest -q` `31 passed`；GPU 与 CPU-only（`CUDA_VISIBLE_DEVICES="-1"`）双模式无头 `AppTest` 6/6 全通过、零弃用告警。
+
 ### 2026-12-19 (`w3-freeze-eval` 合并至 `main`，关闭 Issue #4)
 - **唯一一次封存 Test 集评估（严格遵循 §4.6 纪律）**：`Test 评估执行于 2026-12-19 f28471e`（`v0.9-exp-freeze` 冻结门禁校验通过，对全部 14 次受控训练完成 Test 评估与 1,000 次 bootstrap 95% CI 估计）。
   - `Exp-1 SimpleCNN`（3 种子）：Test ROC-AUC `0.9921 ± 0.0011`，PR-AUC `0.9970`，Recall `95.06%`，Spec `95.70%`，F1 `96.68%`

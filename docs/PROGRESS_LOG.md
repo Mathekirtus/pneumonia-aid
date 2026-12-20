@@ -190,3 +190,24 @@
 - `Exp-4 MobileNetV2`（3 种子）：Test ROC-AUC **`0.9951 ± 0.0009`** | PR-AUC **`0.9982`** | Recall `95.77%` | Spec `96.89%` | F1 `97.26%` | 细菌 `96.8%` vs 病毒 `93.9%`
 - `Opt-A1`（仅增强 s42）：Test AUC `0.9888`；`Opt-A2`（仅加权 s42）：Test AUC `0.9915`（拆解确认数据增强是 SimpleCNN AUC 微降主因，WCE 仅略改变概率偏置）。
 - **Grad-CAM 全量 Test 捷径定量证据（`fig_cam_roi_box.png`）**：`Exp-4 MobileNetV2` 四角 15% 边缘伪影区能量占比中位数显著最低（~2.9% vs `Exp-1` ~7.8% / 错误样本 10.4%），同时中央肺野能量占比中位数最高（~77.5%）。
+
+#### 3. W3 任务 3.3–3.5（`w3-app-analysis` 分支，停在过目关 4）
+- PR #10 Squash merge 入 `main`（`200e815`），关闭 Issue #4；切出 `w3-app-analysis`。
+- `scripts/failure_gallery.py`：产出 `outputs/summary/failure_cases.csv`（Exp-4 Test 集全部 9 FP + 21 FN = 30 例，配并排原图/Grad-CAM JPEG）与 20 张 Grad-CAM 人工复核底稿 `outputs/figures/manual_review_20_gradcam.png`（5 TP / 5 TN / 5 FP / 5 FN，seed=2026，目检确认全部概率与标签一致）及空白打分表 `outputs/summary/manual_review_20.csv`。
+- 完整 3-Tab Streamlit 应用（`src/pneumo/app/{texts.py, ui_components.py, streamlit_app.py}`）：
+  - 修复过目关 2 暴露的 3 个 UI 问题：Matplotlib 水平概率柱状图+阈值竖线替代空白 `st.bar_chart`、`>99.9% / <0.1%` 替代 `100.0%`、精简指标标签；并全量替换为 `width="stretch"` 消除 Streamlit 1.68 弃用告警。
+  - 侧边栏支持 4 个 Release 权重切换（默认 Exp-4 MobileNetV2）、3 档 Val 阈值按钮与滑块、Grad-CAM 开关/目标类/透明度滑块（拖动阈值与透明度均零 GPU 重算）。
+  - Tab 1（单图辅助筛查：上传 + 8 例脱敏 Test 演示样例 + 盲测标签开关）、Tab 2（实时实验对比看板 + 联动阈值扫描图 + 30 例交互失败画廊 + 数据划分卡片）、Tab 3（关于与合规/局限披露）。
+- **验证状态**：
+  - G4 全量测试：`pytest -q` → **31 passed**（4.87s）
+  - GPU 无头 `AppTest`：6/6 交互项通过（热态含 Grad-CAM `104.6 ms`，验证滑块零重算）
+  - CPU-only 无头 `AppTest`（`CUDA_VISIBLE_DEVICES="-1"`）：6/6 交互项通过（冷态 `215.6 ms`，热态 `103.1 ms`）
+
+#### 4. 过目关 4 完成与视觉升级（2026-12-20）
+- **20 张 Grad-CAM 人工复核定稿**（`outputs/summary/manual_review_20.csv`，用户亲自评级并复核确认 `#17` 调为 `C`、补齐 20 条图注）：
+  - 总计：**A = 3 (15%) · B = 12 (60%) · C = 5 (25%) · D = 0 (0%)**；
+  - 预测正确组（TP+TN, N=10）：A+B = **100%**（C = **0%**）；
+  - 预测错误组（FP+FN, N=10）：A+B = **50%**，C = **50%**（FN 漏诊组 C 高达 **4/5 = 80%**）；
+  - 关键洞察：TN 组 5 张全评为 `B`（热力图覆盖纵隔/心影边界），揭示了自动化矩形 ROI 框无法区分肺实质与纵隔心影的指标局限。
+- **黑曜石悬浮卡片 UI 升级**：新增 `.streamlit/config.toml` 与 `src/pneumo/app/styles.py`，重构暗色原生概率柱状图、语义分色 KPI/判定横幅/侧边栏规格卡与 Tab 2/3 悬浮卡片；G4 `pytest -q` **31 passed**，GPU/CPU 无头 `AppTest` 6/6 全通过。
+- **下一步（进入 W4）**：合并 `w3-app-analysis` 至 `main`（关闭 Issue #5），切出 `w4-docs-release` 完成课程报告 PDF、演示视频脚本、G5 干净复现演练与 GitHub Release `v1.0`。
