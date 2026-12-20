@@ -2,7 +2,10 @@
 
 所有重要阶段变更按时间倒序记录（每次合并 `main` 或完成关键里程碑时追加）。
 
-## [Unreleased]
+## [v1.0] - 2026-12-20 (`w4-docs-release` 合并至 `main`，关闭 Issue #6，正式发布)
+- **文档与交付封装定稿**：升级正式版 `README.md`（零数据体验指南 + 14 次 Test 汇总 + SHA256 表）、新增 Mitchell et al. 标准模型卡 `docs/model_card.md` 与 4 分 15 秒演示视频分镜脚本 `docs/video_script.md`；对齐 `ui_components.py` 对 `split_stats.json` 的键名读取。
+- **GitHub Release `v1.0` 发布**：托管 4 个按最高 Val AUC 选出的代表性权重（`exp4_mobilenet_v2.pt`、`exp3_resnet18.pt`、`exp2_cnn_aug_wce.pt`、`exp1_simple_cnn.pt`，总计 `54.41 MB`，均通过 `weights_only=True` 与 SHA256 校验）。
+- **课程报告定稿**：采用 Typst 排版生成 10 页理工科实验报告 PDF（正文 8 页 + 附录 A–D 2 页，`4.32 MB`，逐页目检通过），保存于本地交付目录（公开仓库 0 个人隐私信息）。
 
 ### 2026-12-20 (`w3-app-analysis` 合并至 `main`，关闭 Issue #5，通过过目关 4)
 - **完整 3-Tab 黑曜石悬浮风格 Streamlit 应用**：新增 `.streamlit/config.toml`、`src/pneumo/app/{styles.py, ui_components.py}` 并升级 `streamlit_app.py` / `texts.py`，建立语义分色字体层级、暗色原生 Matplotlib 水平概率图+阈值线、`>99.9% / <0.1%` 概率截断、4 个 Release 模型切换、8 例脱敏 Test 演示样例（含盲测标签开关）、Grad-CAM 透明度实时重绘（与阈值滑块同享零 GPU 重算）、实时实验对比看板与 30 例交互失败画廊。

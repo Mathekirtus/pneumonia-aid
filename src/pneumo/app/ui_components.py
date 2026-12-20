@@ -262,14 +262,14 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
         stats = json.loads(stats_path.read_text(encoding="utf-8"))
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("去重后有效胸片", f"{stats.get('total_images_after_dedup', 5824):,}")
-        k2.metric("独立患者数", f"{stats.get('total_patients', 3117):,}")
+        k2.metric("独立患者数", f"{stats.get('total_patients_after_dedup', 3117):,}")
         k3.metric("跨集合患者重叠", "0 位")
-        k4.metric("剔除精确重复图", f"{stats.get('duplicates_removed', 32)} 张")
+        k4.metric("剔除精确重复图", f"{stats.get('duplicates_removed_count', 32)} 张")
         p_split = fig_dir / "eda_split_stats.png"
         if p_split.exists():
             with st.container(border=True):
                 st.image(str(p_split), caption="Train / Val / Test 三集合规模与阳性率均衡性验证", width="stretch")
-        st.caption(f"划分清单 SHA1：`{stats.get('splits_sha1', '7b0a35eb7add8408f3db039bb98750a9631010c4')}` · 随机种子：`{stats.get('chosen_seed', 2026)}`")
+        st.caption(f"划分清单 SHA1：`{stats.get('splits_csv_sha1', '7b0a35eb7add8408f3db039bb98750a9631010c4')}` · 随机种子：`{stats.get('chosen_seed', 2026)}`")
 
 
 def render_about_and_compliance() -> None:
