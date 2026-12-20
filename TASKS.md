@@ -9,8 +9,8 @@
   - 分支：`w1-data`（PR #7 已合，Issue #1 已关）→ `w2-mvp`（1.7–1.8 已合入分支）
 - [x] **M2（W2：12-21 ～ 12-27）**：**12-23 端到端 MVP（`v0.1-mvp`）** + 4 组实验首轮 + Grad-CAM + 14 次批量训练（`v0.5-exps` / `v0.9-exp-freeze`）
   - 分支：`w2-mvp`（PR #8 已合，Issue #2 已关）→ `w2-exps-gradcam`（已通过过目关 3，合并关闭 Issue #3）
-- [ ] **M3（W3：12-28 ～ 01-03）**：多种子聚合 + **12-29 实验冻结与一次性 Test 评估（`v0.9-exp-freeze`）** + 全部图表 + 完整 Streamlit UI + 失败案例分析（20 张人工复核）
-  - 分支：`w3-freeze-eval`（#4）→ `w3-app-analysis`（#5）
+- [x] **M3（W3：12-28 ～ 01-03）**：多种子聚合 + **12-29 实验冻结与一次性 Test 评估（`v0.9-exp-freeze`）** + 全部图表 + 完整 Streamlit UI + 失败案例分析（20 张人工复核）
+  - 分支：`w3-freeze-eval`（PR #10 已合，Issue #4 已关）→ `w3-app-analysis`（已通过过目关 4，合并关闭 Issue #5）
 - [ ] **M4（W4：01-04 ～ 01-10）**：PDF 报告（5–8 页正文 + 附录 4 项）+ 实操视频（3–5 分钟，≤ 85 MB）+ G5 干净复现演练 + GitHub Release `v1.0`
   - 分支：`w4-docs-release`（#6）
 - [ ] **最终提交（01-11 周一）**：微信小程序「课程大作业」上传 `.pdf` + `.mp4` 两附件并核对保存
@@ -39,4 +39,11 @@
 - [x] **3.2**：`scripts/make_figures.py`（12 张核心图 + 全量 Test Grad-CAM ROI 统计）+ `docs/report_assets.md` + `scripts/export_demo_samples.py`（8 张脱敏 Test 样例）
 - [x] **3.3**：Streamlit 完整版（3 Tab + 4 模型切换 + Grad-CAM 透明度实时重绘 + 联动实验看板 + 失败案例交互画廊 + 合规页 + 修复柱状图与 `>99.9%`）
 - [x] **3.4**：`scripts/failure_gallery.py`（30 例 FN/FP 画廊 + 20 张 Grad-CAM 人工复核拼图与空白评分表）
-- [x] **3.5**：GPU/CPU 双模式无头 `AppTest` + G4 全量门禁 `31 passed` → 停在 **过目关 4**（待用户目视验收 UI 与填写 20 图人工打分）
+- [x] **3.5**：GPU/CPU 双模式无头 `AppTest` + 黑曜石视觉/语义分色升级 + 20 图人工盲审定稿（A=3/B=12/C=5/D=0）+ G4 `31 passed` → 已通过 **过目关 4** 并合并入 `main`
+
+## W4 细项进度追踪
+
+- [ ] **4.1**：课程报告撰写与 PDF 导出（正文 5–8 页 + 附录 4 项，≤ 20 MB，含可点击 GitHub 与 Release 链接）
+- [ ] **4.2**：演示视频分镜脚本、实机录屏操作清单与压制验收（3–5 分钟、1080p@30fps、≤ 85 MB）
+- [ ] **4.3**：G5 干净目录克隆复现演练（`pytest -q` + Release 权重推理 + 无头启动验收）
+- [ ] **4.4**：最终 README / CHANGELOG / 架构图 / 模型卡收尾，发布 GitHub Release `v1.0`（附 4 个权重 + SHA256）并打 tag `v1.0` → **过目关 5 & 6**

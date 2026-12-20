@@ -203,6 +203,11 @@
   - GPU 无头 `AppTest`：6/6 交互项通过（热态含 Grad-CAM `104.6 ms`，验证滑块零重算）
   - CPU-only 无头 `AppTest`（`CUDA_VISIBLE_DEVICES="-1"`）：6/6 交互项通过（冷态 `215.6 ms`，热态 `103.1 ms`）
 
-#### 4. 下一步待办（过目关 4 通过后）
-1. 用户本地启动完整 Streamlit 界面走查 3 个 Tab，并对 `outputs/figures/manual_review_20_gradcam.png` 的 20 张图完成 A/B/C/D 人工打分（填入 `outputs/summary/manual_review_20.csv` 或直接回复 20 个字母）。
-2. 将人工复核统计写入文档，合并 `w3-app-analysis` 至 `main`（关闭 Issue #5），切出 `w4-docs-release` 撰写课程报告、演示视频脚本、执行 G5 干净复现演练并发布 GitHub Release `v1.0`。
+#### 4. 过目关 4 完成与视觉升级（2026-12-20）
+- **20 张 Grad-CAM 人工复核定稿**（`outputs/summary/manual_review_20.csv`，用户亲自评级并复核确认 `#17` 调为 `C`、补齐 20 条图注）：
+  - 总计：**A = 3 (15%) · B = 12 (60%) · C = 5 (25%) · D = 0 (0%)**；
+  - 预测正确组（TP+TN, N=10）：A+B = **100%**（C = **0%**）；
+  - 预测错误组（FP+FN, N=10）：A+B = **50%**，C = **50%**（FN 漏诊组 C 高达 **4/5 = 80%**）；
+  - 关键洞察：TN 组 5 张全评为 `B`（热力图覆盖纵隔/心影边界），揭示了自动化矩形 ROI 框无法区分肺实质与纵隔心影的指标局限。
+- **黑曜石悬浮卡片 UI 升级**：新增 `.streamlit/config.toml` 与 `src/pneumo/app/styles.py`，重构暗色原生概率柱状图、语义分色 KPI/判定横幅/侧边栏规格卡与 Tab 2/3 悬浮卡片；G4 `pytest -q` **31 passed**，GPU/CPU 无头 `AppTest` 6/6 全通过。
+- **下一步（进入 W4）**：合并 `w3-app-analysis` 至 `main`（关闭 Issue #5），切出 `w4-docs-release` 完成课程报告 PDF、演示视频脚本、G5 干净复现演练与 GitHub Release `v1.0`。

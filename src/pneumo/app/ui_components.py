@@ -1,9 +1,8 @@
-"""Reusable visualization & layout helpers for the 3-Tab Streamlit app (W3 Task 3.3)."""
+"""Reusable visualization & layout helpers for the 3-Tab Obsidian Streamlit app."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import matplotlib
@@ -12,6 +11,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
+from pneumo.app.styles import render_info_card, render_section_header
 from pneumo.app.texts import format_prob
 from pneumo.config import REPO_ROOT
 
@@ -20,35 +20,56 @@ plt.rcParams["axes.unicode_minus"] = False
 
 
 def render_prob_bar_chart(prob_norm: float, prob_pneu: float, threshold: float) -> plt.Figure:
-    """Render a crisp Matplotlib horizontal bar chart with threshold line (replaces blank st.bar_chart)."""
-    fig, ax = plt.subplots(figsize=(5.8, 2.05), dpi=160)
-    fig.patch.set_facecolor("#f8fafc")
-    ax.set_facecolor("#f8fafc")
+    """Render a dark-native Obsidian Matplotlib horizontal bar chart with threshold marker."""
+    fig, ax = plt.subplots(figsize=(6.0, 2.2), dpi=170)
+    bg = "#141824"
+    fig.patch.set_facecolor(bg)
+    ax.set_facecolor(bg)
 
-    labels = ["NORMAL\n(正常)", "PNEUMONIA\n(肺炎)"]
+    labels = ["NORMAL\n正常", "PNEUMONIA\n肺炎"]
     values = [float(prob_norm), float(prob_pneu)]
-    colors = ["#2a9d8f", "#e76f51" if prob_pneu >= threshold else "#f4a261"]
+    colors = ["#2dd4bf", "#fb7185" if prob_pneu >= threshold else "#f59e0b"]
 
-    bars = ax.barh(labels, values, height=0.52, color=colors, edgecolor="#1e293b", linewidth=0.6, alpha=0.92)
-    ax.axvline(threshold, color="#1d3557", linestyle="--", linewidth=1.6, label=f"判定阈值 ({threshold:.2f})")
+    bars = ax.barh(labels, values, height=0.50, color=colors, edgecolor="none", alpha=0.92)
+    ax.axvline(threshold, color="#818cf8", linestyle="--", linewidth=1.7, label=f"判定阈值 ({threshold:.2f})")
 
     for bar, val in zip(bars, values):
         txt = format_prob(val)
-        if val > 0.80:
-            ax.text(val - 0.03, bar.get_y() + bar.get_height() / 2, txt, va="center", ha="right", color="white", fontsize=9.5, fontweight="bold")
+        if val > 0.78:
+            ax.text(
+                val - 0.03,
+                bar.get_y() + bar.get_height() / 2,
+                txt,
+                va="center",
+                ha="right",
+                color="#0d1017",
+                fontsize=9.5,
+                fontweight="bold",
+            )
         else:
-            ax.text(val + 0.025, bar.get_y() + bar.get_height() / 2, txt, va="center", ha="left", color="#0f172a", fontsize=9.5, fontweight="bold")
+            ax.text(
+                val + 0.025,
+                bar.get_y() + bar.get_height() / 2,
+                txt,
+                va="center",
+                ha="left",
+                color="#e8ecf4",
+                fontsize=9.5,
+                fontweight="bold",
+            )
 
-    ax.set_xlim(0.0, 1.06)
-    ax.set_xlabel("模型输出概率（Softmax）", fontsize=8.5, color="#334155")
-    ax.tick_params(colors="#1e293b", labelsize=8.5)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#94a3b8")
-    ax.spines["bottom"].set_color("#94a3b8")
-    ax.grid(axis="x", linestyle=":", alpha=0.5, color="#94a3b8")
-    ax.legend(frameon=False, loc="lower right", fontsize=8.0)
-    fig.tight_layout(pad=0.6)
+    ax.set_xlim(0.0, 1.08)
+    ax.set_xlabel("模型输出概率（Softmax）", fontsize=8.5, color="#98a2b3")
+    ax.tick_params(colors="#cbd5e1", labelsize=8.5)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax.spines[spine].set_color("#2a3245")
+    ax.grid(axis="x", linestyle=":", alpha=0.35, color="#64748b")
+    leg = ax.legend(frameon=False, loc="lower right", fontsize=8.0)
+    for text in leg.get_texts():
+        text.set_color("#c7d2fe")
+    fig.tight_layout(pad=0.75)
     return fig
 
 
@@ -71,7 +92,7 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
     summary_dir = REPO_ROOT / "outputs" / "summary"
     fig_dir = REPO_ROOT / "outputs" / "figures"
 
-    st.subheader("1. 四组受控实验独立测试集（Test, N=832）汇总对比")
+    render_section_header("BENCHMARK · TEST N=832", "四组受控实验独立测试集汇总对比")
     agg_path = summary_dir / "experiments_summary_agg.csv"
     if agg_path.exists():
         agg_df = pd.read_csv(agg_path)
@@ -113,51 +134,58 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
                 "CPU 延迟 (ms)": agg_df["latency_cpu_ms_median_mean"].map(lambda v: f"{float(v):.2f}"),
             }
         )
-        st.dataframe(disp, width="stretch", hide_index=True)
-        st.caption(
-            "说明：所有实验阈值均在验证集（Val）上按 Youden J 冻结后一次性评估独立测试集（Test），严格杜绝测试集调参。"
-            "Exp-4 MobileNetV2 在 Test ROC-AUC（0.9951）与 PR-AUC（0.9982）上双双领先，且体积仅为 ResNet18 的 1/5（8.7 MB vs 42.7 MB）、CPU 推理快 1.47×。"
-        )
+        with st.container(border=True):
+            st.dataframe(disp, width="stretch", hide_index=True)
+            st.caption(
+                "所有阈值均在验证集（Val）按 Youden J 冻结后一次性评估独立测试集（Test）。"
+                "Exp-4 MobileNetV2 在 Test ROC-AUC（0.9951）与 PR-AUC（0.9982）双领先，体积仅为 ResNet18 的 1/5（8.7 MB vs 42.7 MB），CPU 推理快 1.47×。"
+            )
     else:
         st.warning("未找到 `outputs/summary/experiments_summary_agg.csv`，请先运行实验汇总与评估脚本。")
 
-    st.divider()
-    st.subheader("2. 核心评估与部署权衡图表")
+    st.write("")
+    render_section_header("VISUAL ANALYTICS", "核心评估与部署权衡图表")
     c1, c2 = st.columns(2, gap="medium")
     with c1:
         p = fig_dir / "fig_compare_bar.png"
         if p.exists():
-            st.image(str(p), caption="图 1：4 组主实验 Test 集核心指标横向对比（3 随机种子 mean ± std）", width="stretch")
+            with st.container(border=True):
+                st.image(str(p), caption="图 1：4 组主实验 Test 集核心指标横向对比（3 随机种子 mean ± std）", width="stretch")
     with c2:
         p = fig_dir / "fig_roc_pr.png"
         if p.exists():
-            st.image(str(p), caption="图 2：Test 集 ROC 曲线（含 1,000 次 bootstrap 95% CI）与 PR 曲线", width="stretch")
+            with st.container(border=True):
+                st.image(str(p), caption="图 2：Test 集 ROC 曲线（含 1,000 次 bootstrap 95% CI）与 PR 曲线", width="stretch")
 
     c3, c4 = st.columns(2, gap="medium")
     with c3:
         p = fig_dir / "fig_confusion_grid.png"
         if p.exists():
-            st.image(str(p), caption="图 3：4 组代表性模型 Test 集混淆矩阵（Val 冻结平衡阈值）", width="stretch")
+            with st.container(border=True):
+                st.image(str(p), caption="图 3：4 组代表性模型 Test 集混淆矩阵（Val 冻结平衡阈值）", width="stretch")
     with c4:
         sweep_path = fig_dir / f"fig_threshold_sweep_{active_exp_id}.png"
         if not sweep_path.exists():
             sweep_path = fig_dir / "fig_threshold_sweep_exp4.png"
         if sweep_path.exists():
-            st.image(
-                str(sweep_path),
-                caption=f"图 4：当前选中模型组（{active_exp_id.upper()}）Test 集阈值敏感度扫描曲线（随侧边栏模型联动）",
-                width="stretch",
-            )
+            with st.container(border=True):
+                st.image(
+                    str(sweep_path),
+                    caption=f"图 4：当前选中模型组（{active_exp_id.upper()}）Test 集阈值敏感度扫描曲线（随侧边栏联动）",
+                    width="stretch",
+                )
 
     c5, c6 = st.columns(2, gap="medium")
     with c5:
         p = fig_dir / "fig_speed_vs_auc.png"
         if p.exists():
-            st.image(str(p), caption="图 5：精度-速度-参数量部署权衡（GPU 与 CPU 8 线程）", width="stretch")
+            with st.container(border=True):
+                st.image(str(p), caption="图 5：精度-速度-参数量部署权衡（GPU 与 CPU 8 线程）", width="stretch")
     with c6:
         p = fig_dir / "fig_subtype_recall.png"
         if p.exists():
-            st.image(str(p), caption="图 6：细菌性 vs 病毒性肺炎亚型召回率对比", width="stretch")
+            with st.container(border=True):
+                st.image(str(p), caption="图 6：细菌性 vs 病毒性肺炎亚型召回率对比", width="stretch")
 
     with st.expander("展开查看训练收敛曲线与 Grad-CAM 捷径定量分析图", expanded=False):
         for fname, cap in [
@@ -169,33 +197,35 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
             if fp.exists():
                 st.image(str(fp), caption=cap, width="stretch")
 
-    st.divider()
-    st.subheader("3. 失败案例交互画廊（Exp-4 MobileNetV2 · Test 集全部 FP & FN）")
+    st.write("")
+    render_section_header("ERROR ANALYSIS", "失败案例交互画廊（Exp-4 MobileNetV2 · Test 集全部 FP & FN）")
     fail_csv = summary_dir / "failure_cases.csv"
     if fail_csv.exists():
         fdf = pd.read_csv(fail_csv)
-        f1, f2, f3 = st.columns([1.2, 1.2, 1.0])
-        err_filter = f1.selectbox(
-            "按错误类型筛选",
-            ["全部错误", "FP（正常误报肺炎）", "FN（肺炎漏诊正常）"],
-            key="fail_err_filter",
-        )
-        sub_filter = f2.selectbox(
-            "按真实亚型筛选",
-            ["全部亚型", "normal", "bacteria", "virus"],
-            key="fail_sub_filter",
-        )
-        max_show = f3.slider("最多展示条数", min_value=2, max_value=30, value=6, step=2, key="fail_max_show")
+        with st.container(border=True):
+            f1, f2, f3 = st.columns([1.2, 1.2, 1.0])
+            err_filter = f1.selectbox(
+                "按错误类型筛选",
+                ["全部错误", "FP（正常误报肺炎）", "FN（肺炎漏诊正常）"],
+                key="fail_err_filter",
+            )
+            sub_filter = f2.selectbox(
+                "按真实亚型筛选",
+                ["全部亚型", "normal", "bacteria", "virus"],
+                key="fail_sub_filter",
+            )
+            max_show = f3.slider("最多展示条数", min_value=2, max_value=30, value=6, step=2, key="fail_max_show")
 
-        view = fdf.copy()
-        if err_filter.startswith("FP"):
-            view = view[view["error_type"] == "FP"]
-        elif err_filter.startswith("FN"):
-            view = view[view["error_type"] == "FN"]
-        if sub_filter != "全部亚型":
-            view = view[view["subtype"] == sub_filter]
+            view = fdf.copy()
+            if err_filter.startswith("FP"):
+                view = view[view["error_type"] == "FP"]
+            elif err_filter.startswith("FN"):
+                view = view[view["error_type"] == "FN"]
+            if sub_filter != "全部亚型":
+                view = view[view["subtype"] == sub_filter]
 
-        st.caption(f"当前命中 **{len(view)}** 例（展示前 {min(len(view), max_show)} 例；每张图左侧为原图、右侧为 Grad-CAM 叠加）。")
+            st.caption(f"当前命中 **{len(view)}** 例（展示前 {min(len(view), max_show)} 例；左为原图、右为 Grad-CAM 叠加）。")
+
         shown = view.head(max_show).reset_index(drop=True)
         for i in range(0, len(shown), 2):
             cols = st.columns(2, gap="medium")
@@ -205,71 +235,94 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
                 row = shown.iloc[i + j]
                 img_path = REPO_ROOT / str(row["overlay_rel_path"])
                 with cols[j]:
-                    badge = "🟠 FP 误报" if row["error_type"] == "FP" else "🔴 FN 漏诊"
-                    st.markdown(f"**{row['case_id']} · {badge}** | 真实 `{row['true_label']} ({row['subtype']})` | P={format_prob(row['prob_pneumonia'])}")
-                    if img_path.exists():
-                        st.image(str(img_path), width="stretch")
-                    st.caption(
-                        f"尺寸 {int(row['width'])}×{int(row['height'])} (AR={row['aspect_ratio']:.2f}) | "
-                        f"肺野 ROI={row['cam_roi_ratio']*100:.0f}% | 四角伪影={row['cam_corner_ratio']*100:.0f}% | "
-                        f"特征：{row['auto_note']}"
-                    )
+                    with st.container(border=True):
+                        badge_cls = "pa-badge-fp" if row["error_type"] == "FP" else "pa-badge-fn"
+                        badge_txt = "FP 误报" if row["error_type"] == "FP" else "FN 漏诊"
+                        st.markdown(
+                            f'<div class="pa-fail-header">'
+                            f'<span><strong>{row["case_id"]}</strong> · 真实 <code>{row["true_label"]} ({row["subtype"]})</code></span>'
+                            f'<span class="{badge_cls}">{badge_txt} · P={format_prob(row["prob_pneumonia"])}</span>'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
+                        if img_path.exists():
+                            st.image(str(img_path), width="stretch")
+                        st.caption(
+                            f"尺寸 {int(row['width'])}×{int(row['height'])} (AR={row['aspect_ratio']:.2f}) · "
+                            f"ROI {row['cam_roi_ratio']*100:.0f}% · 四角伪影 {row['cam_corner_ratio']*100:.0f}% · "
+                            f"{row['auto_note']}"
+                        )
     else:
         st.info("尚未生成失败案例画廊，请运行 `python scripts/failure_gallery.py`。")
 
-    st.divider()
-    st.subheader("4. 数据集防泄漏划分卡片（`data-v1` 冻结快照）")
+    st.write("")
+    render_section_header("DATA INTEGRITY", "数据集防泄漏划分卡片（data-v1 冻结快照）")
     stats_path = REPO_ROOT / "data" / "splits" / "split_stats.json"
     if stats_path.exists():
         stats = json.loads(stats_path.read_text(encoding="utf-8"))
         k1, k2, k3, k4 = st.columns(4)
         k1.metric("去重后有效胸片", f"{stats.get('total_images_after_dedup', 5824):,}")
         k2.metric("独立患者数", f"{stats.get('total_patients', 3117):,}")
-        k3.metric("跨集合患者重叠", "0 位（严格隔离）")
+        k3.metric("跨集合患者重叠", "0 位")
         k4.metric("剔除精确重复图", f"{stats.get('duplicates_removed', 32)} 张")
         p_split = fig_dir / "eda_split_stats.png"
         if p_split.exists():
-            st.image(str(p_split), caption="Train / Val / Test 三集合规模与阳性率均衡性验证", width="stretch")
-        st.caption(f"划分清单 SHA1：`{stats.get('splits_sha1', '7b0a35eb7add8408f3db039bb98750a9631010c4')}` | 随机种子：`{stats.get('chosen_seed', 2026)}`")
+            with st.container(border=True):
+                st.image(str(p_split), caption="Train / Val / Test 三集合规模与阳性率均衡性验证", width="stretch")
+        st.caption(f"划分清单 SHA1：`{stats.get('splits_sha1', '7b0a35eb7add8408f3db039bb98750a9631010c4')}` · 随机种子：`{stats.get('chosen_seed', 2026)}`")
 
 
 def render_about_and_compliance() -> None:
-    """Render Tab 3: Project background, CC BY 4.0 license, limitations, privacy & links."""
-    st.subheader("项目简介与工程特性")
-    st.markdown(
-        """
-**Pneumonia-Aid** 是《人工智能导论（理工）》课程单人独立完成的端到端医学影像辅助筛查与可解释可视化系统：
-- **防数据泄漏划分**：合并原始目录后按 SHA1 全局去重并按 `patient_key` 执行 `StratifiedGroupKFold` 划分，根除原 Kaggle 测试集与训练集间的 **170 位跨集患者泄漏**；
-- **受控多架构实验**：固定同一份划分与 `bf16` 内存缓存训练流水线，完成 **4 组主实验 × 3 随机种子 + 2 组消融（共 14 次受控训练）**，严格遵守验证集定阈值、封存测试集一次性评估原则；
-- **自实现 Grad-CAM 与捷径审计**：手写 fp32 Grad-CAM 并对全量 832 张独立测试胸片计算中央肺野聚焦度（ROI）与四角边缘伪影能量占比，定量验证迁移学习（MobileNetV2 / ResNet18）较从零训练 SimpleCNN 显著降低边缘伪影依赖；
-- **人机协同阈值调控**：推理概率与阈值判定完全解耦（`decide()`），拖动阈值滑块或 Grad-CAM 透明度滑块均**零 GPU 重算、即时响应**。
-"""
-    )
+    """Render Tab 3: Obsidian 2-column floating info cards for architecture, license, limits & privacy."""
+    render_section_header("PROJECT & GOVERNANCE", "项目概况、数据许可与技术边界")
+    col_l, col_r = st.columns(2, gap="medium")
 
-    st.subheader("数据来源与开源许可")
-    st.markdown(
-        """
-- **原始论文与数据集**：Kermany, D. S., et al. (2018). *Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning*. Cell, 172(5), 1122–1131.
-- **数据采集源**：广州妇女儿童医疗中心（Guangzhou Women and Children's Medical Center）1–5 岁儿科常规前后位（AP）胸部 X 光片（已彻底匿名化）。
-- **许可协议**：**Creative Commons Attribution 4.0 International (CC BY 4.0)**；本项目通过 Kaggle 镜像 `paultimothymooney/chest-xray-pneumonia` 获取。
-"""
-    )
+    with col_l:
+        render_info_card(
+            "工程特性与实验纪律",
+            """
+            <ul style="margin:0;padding-left:1.15rem;">
+                <li><strong>患者级防泄漏划分</strong>：合并原始目录后按 SHA1 全局去重并执行 <code>StratifiedGroupKFold</code>，彻底根除原 Kaggle 划分中 <strong>170 位跨集患者泄漏</strong>。</li>
+                <li><strong>受控多架构对比</strong>：固定划分与 <code>bf16</code> 内存缓存流水线，完成 4 组主实验 × 3 种子 + 2 组消融（共 14 次受控训练），严格在验证集冻结阈值、测试集一次性评估。</li>
+                <li><strong>自实现 Grad-CAM 捷径审计</strong>：手写 fp32 Grad-CAM 并对全量 832 张测试图定量评估肺野 ROI 与四角伪影占比，结合 20 张人工复核印证迁移学习对捷径的抑制作用。</li>
+                <li><strong>零 GPU 重算交互</strong>：概率推理与 <code>decide()</code> 阈值判定、热力图透明度重混合完全解耦。</li>
+            </ul>
+            """,
+            accent="indigo",
+        )
+        render_info_card(
+            "数据来源与开源许可",
+            """
+            <ul style="margin:0;padding-left:1.15rem;">
+                <li><strong>原始论文</strong>：Kermany, D. S., et al. (2018). <em>Identifying Medical Diagnoses and Treatable Diseases by Image-Based Deep Learning</em>. Cell, 172(5), 1122–1131.</li>
+                <li><strong>数据来源</strong>：广州妇女儿童医疗中心 1–5 岁儿科常规前后位（AP）胸部 X 光片（已彻底匿名化）。</li>
+                <li><strong>许可协议</strong>：<strong>Creative Commons Attribution 4.0 (CC BY 4.0)</strong>，通过 Kaggle 镜像 <code>paultimothymooney/chest-xray-pneumonia</code> 获取。</li>
+            </ul>
+            """,
+            accent="teal",
+        )
 
-    st.subheader("已知技术局限与风险边界（诚实披露）")
-    st.warning(
-        """
-1. **儿科域偏移（Domain Shift）**：训练集仅涵盖 1–5 岁儿童正位胸片；对成人胸片、侧位片或不同医院/X 光机设备成像存在明显分布偏移，**不可泛化用于成人筛查**。
-2. **缺乏非胸片 OOD 拒识**：系统虽会对非灰度彩色图、极端宽高比和过暗/过亮图发出校验告警，但二分类 Softmax 仍会对自然风景/物体照片输出概率值，**无开放集拒识能力**。
-3. **数据集采集捷径残余**：EDA 发现原数据中正常片与肺炎片存在宽高比分布差异（中位数 1.23 vs 1.49）及 R/L 铅字、电极片等采集标记；即便 MobileNetV2 将四角伪影占比压至约 3%，极少数困难样本仍会出现边缘误激活。
-4. **概率校准与极端置信度**：交叉熵训练模型存在概率两极化倾向，本系统在界面层将 `≥99.95%` / `≤0.05%` 截断显示为 `>99.9%` / `<0.1%`，明确提示非 100% 临床确定性。
-"""
-    )
-
-    st.subheader("隐私与复现信息")
-    st.markdown(
-        """
-- **隐私保护**：所有预处理、模型推理与 Grad-CAM 均在本地设备内存完成，上传图像不写盘、不上传至任何第三方云端；仍请切勿上传包含个人身份信息的真实医院病历。
-- **开源代码与权重**：[https://github.com/Mathekirtus/pneumonia-aid](https://github.com/Mathekirtus/pneumonia-aid)（4 个代表性模型权重随 GitHub Release `v1.0` 提供）。
-- **快速自检命令**：`pytest -q`（31 项单元与集成门禁测试） | `streamlit run src/pneumo/app/streamlit_app.py`
-"""
-    )
+    with col_r:
+        render_info_card(
+            "已知技术局限与风险边界（诚实披露）",
+            """
+            <ul style="margin:0;padding-left:1.15rem;">
+                <li><strong>儿科域偏移</strong>：训练集仅涵盖 1–5 岁儿童正位胸片，对成人胸片、侧位片或异构医院设备存在分布偏移，<strong>不可用于成人筛查</strong>。</li>
+                <li><strong>无开放集 OOD 拒识</strong>：虽会对彩色图、极端宽高比、亮度异常告警，但二分类 Softmax 仍会对非胸片输出概率，不具备非胸片拒识能力。</li>
+                <li><strong>采集标记捷径残余</strong>：原始数据存在正常/肺炎宽高比差异（1.23 vs 1.49）与 R/L 铅字、电极片标记；极少数困难漏诊例仍可能出现边缘误激活。</li>
+                <li><strong>极端概率截断</strong>：界面已将 <code>≥99.95%</code> / <code>≤0.05%</code> 格式化为 <code>&gt;99.9%</code> / <code>&lt;0.1%</code>，避免误导为 100% 临床确定性。</li>
+            </ul>
+            """,
+            accent="amber",
+        )
+        render_info_card(
+            "隐私保护与复现指引",
+            """
+            <ul style="margin:0;padding-left:1.15rem;">
+                <li><strong>完全离线推理</strong>：预处理、模型前向与 Grad-CAM 均在本地内存完成，上传图像不写盘、不外传；严禁上传含个人隐私的真实医院病历。</li>
+                <li><strong>开源仓库</strong>：<a href="https://github.com/Mathekirtus/pneumonia-aid" target="_blank" style="color:#a5b4fc;">https://github.com/Mathekirtus/pneumonia-aid</a>（4 个代表性模型权重随 Release <code>v1.0</code> 发布）。</li>
+                <li><strong>一键验证</strong>：<code>pytest -q</code>（31 项全量门禁） · <code>streamlit run src/pneumo/app/streamlit_app.py</code></li>
+            </ul>
+            """,
+            accent="sky",
+        )
