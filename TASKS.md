@@ -11,8 +11,8 @@
   - 分支：`w2-mvp`（PR #8 已合，Issue #2 已关）→ `w2-exps-gradcam`（已通过过目关 3，合并关闭 Issue #3）
 - [x] **M3（W3：12-28 ～ 01-03）**：多种子聚合 + **12-29 实验冻结与一次性 Test 评估（`v0.9-exp-freeze`）** + 全部图表 + 完整 Streamlit UI + 失败案例分析（20 张人工复核）
   - 分支：`w3-freeze-eval`（PR #10 已合，Issue #4 已关）→ `w3-app-analysis`（已通过过目关 4，合并关闭 Issue #5）
-- [ ] **M4（W4：01-04 ～ 01-10）**：PDF 报告（5–8 页正文 + 附录 4 项）+ 实操视频（3–5 分钟，≤ 85 MB）+ G5 干净复现演练 + GitHub Release `v1.0`
-  - 分支：`w4-docs-release`（#6）
+- [x] **M4（W4：01-04 ～ 01-10）**：PDF 报告（正文 8 页 + 附录 4 项，`4.32 MB`）+ 实操视频脚本（`docs/video_script.md`）+ G5 干净复现演练 + GitHub Release `v1.0`
+  - 分支：`w4-docs-release`（已合并关闭 Issue #6，发布 `v1.0`）
 - [ ] **最终提交（01-11 周一）**：微信小程序「课程大作业」上传 `.pdf` + `.mp4` 两附件并核对保存
 
 ## W1 细项进度追踪
@@ -43,7 +43,7 @@
 
 ## W4 细项进度追踪
 
-- [ ] **4.1**：课程报告撰写与 PDF 导出（正文 5–8 页 + 附录 4 项，≤ 20 MB，含可点击 GitHub 与 Release 链接）
-- [ ] **4.2**：演示视频分镜脚本、实机录屏操作清单与压制验收（3–5 分钟、1080p@30fps、≤ 85 MB）
-- [ ] **4.3**：G5 干净目录克隆复现演练（`pytest -q` + Release 权重推理 + 无头启动验收）
-- [ ] **4.4**：最终 README / CHANGELOG / 架构图 / 模型卡收尾，发布 GitHub Release `v1.0`（附 4 个权重 + SHA256）并打 tag `v1.0` → **过目关 5 & 6**
+- [x] **4.1**：课程报告撰写与 PDF 导出（正文 8 页 + 附录 A–D 2 页 = 10 页，`4.32 MB`，含可点击 GitHub 与 Release 链接，通过 **过目关 5**）
+- [x] **4.2**：演示视频分镜脚本与录屏操作清单 `docs/video_script.md`（待本人实机录屏验收）
+- [x] **4.3**：G5 干净目录克隆复现演练（从线上 Release `v1.0` 拉取权重 + 跑通快速门禁 + CPU-only 无头启动验收）
+- [x] **4.4**：正式版 `README.md` / `docs/model_card.md` / `CHANGELOG.md` 收尾，合并关闭 Issue #6，打 tag `v1.0` 并发布 GitHub Release `v1.0`（4 个权重共 54.41 MB + SHA256）

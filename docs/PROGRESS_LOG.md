@@ -211,3 +211,17 @@
   - 关键洞察：TN 组 5 张全评为 `B`（热力图覆盖纵隔/心影边界），揭示了自动化矩形 ROI 框无法区分肺实质与纵隔心影的指标局限。
 - **黑曜石悬浮卡片 UI 升级**：新增 `.streamlit/config.toml` 与 `src/pneumo/app/styles.py`，重构暗色原生概率柱状图、语义分色 KPI/判定横幅/侧边栏规格卡与 Tab 2/3 悬浮卡片；G4 `pytest -q` **31 passed**，GPU/CPU 无头 `AppTest` 6/6 全通过。
 - **下一步（进入 W4）**：合并 `w3-app-analysis` 至 `main`（关闭 Issue #5），切出 `w4-docs-release` 完成课程报告 PDF、演示视频脚本、G5 干净复现演练与 GitHub Release `v1.0`。
+
+---
+
+### [2026-12-20] Session 08 — W4 文档定稿、理工科报告 PDF（过目关 5 通过）、GitHub Release `v1.0` 与 G5 干净复现演练
+
+#### 1. 交付产物与文档收尾
+- PR #11 Squash merge 入 `main`（`f2a295e`），关闭 Issue #5，M3 全部达成；切出 `w4-docs-release`。
+- 公开仓更新：`README.md`（完整指标表 + 零数据加载 Release 体验指南 + SHA256 表）、`docs/model_card.md`（Mitchell et al. 标准模型卡）、`docs/video_script.md`（4 分 15 秒实机录屏分镜脚本与压制参数）、`ui_components.py`（对齐 `split_stats.json` 键名）、`CHANGELOG.md` & `TASKS.md`。全仓隐私扫描确认个人敏感信息 0 命中。
+- 课程项目报告 PDF（本地交付目录 `E:\Z big homework doc\AI course project\deliverables\Pneumonia-Aid_课程项目报告_25341056_李健博.pdf`，未入公开仓）：Typst 0.15 编译生成 **10 页（正文 8 页 + 附录 A–D 2 页，0 孤行溢页，4.32 MB）**，全部 10 页逐页导出 PNG 目检通过，获过目关 5 确认。
+
+#### 2. Release `v1.0` 发布与 G5 干净克隆复现
+- 合并 `w4-docs-release` 至 `main`（关闭最后一个 Issue #6），打 tag `v1.0` 并发布 GitHub Release `v1.0`（附 4 个代表性模型权重共 `54.41 MB`、`release_weights_manifest.json` 及 `SHA256SUMS.txt`）。
+- 执行 G5 干净目录克隆复现演练（从线上克隆仓库 + 在线下载 Release `v1.0` 权重 + SHA256 核验 + `pytest` 快速门禁 + 纯 CPU 无头 `AppTest` 端到端验证）。
+- **剩余收官动作（由用户完成）**：按 `docs/video_script.md` 录制 3–5 分钟演示视频 MP4（≤ 85 MB），于 2027-01-11 截止前在微信小程序「课程大作业」上传 `.pdf` + `.mp4` 两附件。
