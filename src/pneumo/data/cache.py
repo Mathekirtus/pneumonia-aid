@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -35,7 +37,15 @@ def build_cache(cfg_path: str | Path = "configs/data.yaml", force: bool = False)
     cache_path = paths["cache_root"] / str(cache_cfg["filename"])
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     if cache_path.exists() and not force:
-        print(f"Cache already exists: {cache_path} (pass --force to rebuild)")
+        # Validate existing cache integrity & SHA1 instead of blindly trusting it (P3-04)
+        with np.load(cache_path, allow_pickle=False) as existing:
+            existing_sha1 = str(existing["splits_sha1"].item())
+        if existing_sha1 != actual_sha1:
+            raise ValueError(
+                f"Existing cache SHA1 ({existing_sha1}) != splits_v1.csv SHA1 ({actual_sha1}). "
+                "Pass --force to rebuild cache cleanly."
+            )
+        print(f"Cache already exists and SHA1 verified: {cache_path} (pass --force to rebuild)")
         return cache_path
 
     df = pd.read_csv(splits_csv)
@@ -46,17 +56,34 @@ def build_cache(cfg_path: str | Path = "configs/data.yaml", force: bool = False)
     raw_root = paths["raw_root"]
 
     t0 = time.perf_counter()
-    for idx, rel_path in enumerate(tqdm(df["rel_path"].tolist(), desc="Caching 256x256 uint8")):
-        img_256, _ = load_and_standardize(raw_root / rel_path, cache_size=cache_size)
+    for idx, row in enumerate(tqdm(df.itertuples(index=False), total=n, desc="Caching 256x256 uint8")):
+        img_file = raw_root / str(row.rel_path)
+        expected_img_sha1 = getattr(row, "sha1", None)
+        if expected_img_sha1:
+            actual_img_sha1 = sha1_of_file(img_file)
+            if actual_img_sha1 != str(expected_img_sha1):
+                raise ValueError(
+                    f"Raw image SHA1 mismatch for {row.rel_path}: expected={expected_img_sha1}, actual={actual_img_sha1}"
+                )
+        img_256, _ = load_and_standardize(img_file, cache_size=cache_size)
         images[idx] = np.asarray(img_256, dtype=np.uint8)
 
-    np.savez(
-        cache_path,
-        images=images,
-        image_ids=image_ids,
-        splits_sha1=np.array(actual_sha1),
-        cache_size=np.array(cache_size, dtype=np.int32),
-    )
+    # Multi-process-safe atomic write via unique temp file in same directory (P3-04)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{cache_path.stem}.", suffix=".tmp.npz", dir=str(cache_path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f_out:
+            np.savez(
+                f_out,
+                images=images,
+                image_ids=image_ids,
+                splits_sha1=np.array(actual_sha1),
+                cache_size=np.array(cache_size, dtype=np.int32),
+            )
+        os.replace(tmp_path, cache_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     elapsed = time.perf_counter() - t0
     size_mb = cache_path.stat().st_size / (1024**2)
     print(f"Saved cache: {cache_path} | shape={images.shape} | size={size_mb:.1f} MB | elapsed={elapsed:.1f}s")

@@ -533,9 +533,9 @@ def render_verdict_banner(pred_label: str, verdict_text: str, mode_badge: str, p
     box_cls = "pa-verdict-pneu" if is_pneu else "pa-verdict-norm"
     title_cls = "pa-verdict-title-pneu" if is_pneu else "pa-verdict-title-norm"
     sub = (
-        f"肺炎预测概率 {prob_text} ≥ 当前判定阈值 {threshold:.2f}，触发疑似肺炎提示"
+        f"肺炎预测概率 {prob_text} ≥ 当前判定阈值 {threshold:.4f}，触发疑似肺炎提示"
         if is_pneu
-        else f"肺炎预测概率 {prob_text} < 当前判定阈值 {threshold:.2f}，暂未达到肺炎提示阈值"
+        else f"肺炎预测概率 {prob_text} < 当前判定阈值 {threshold:.4f}，暂未达到肺炎提示阈值"
     )
     st.markdown(
         f"""

@@ -16,6 +16,7 @@ warnings.filterwarnings(
 import argparse
 import csv
 import logging
+import tempfile
 import time
 from datetime import datetime
 from pathlib import Path
@@ -59,6 +60,32 @@ HISTORY_FIELDS = [
 ]
 
 
+def _atomic_torch_save(obj: Any, dst: Path) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        torch.save(obj, tmp_path)
+        os.replace(tmp_path, dst)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _atomic_write_history(rows: list[dict[str, Any]], dst: Path) -> None:
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", suffix=".tmp", dir=str(dst.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=HISTORY_FIELDS)
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(tmp_path, dst)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def _setup_logger(log_file: Path) -> logging.Logger:
     logger = logging.getLogger(f"pneumo.train.{log_file.parent.name}")
     logger.setLevel(logging.INFO)
@@ -96,8 +123,14 @@ def run_training(
     run_id = f"{prefix}{exp_id}_{model_name}_s{run_seed}_{ts}"
 
     out_root = REPO_ROOT / str(cfg["log"].get("out_dir", "outputs/runs"))
+    out_root.mkdir(parents=True, exist_ok=True)
+    # Create exclusive run_dir so concurrent same-second launches never collide (P3-04)
     run_dir = out_root / run_id
-    run_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        run_dir.mkdir(parents=False, exist_ok=False)
+    except FileExistsError:
+        run_dir = Path(tempfile.mkdtemp(prefix=f"{run_id}_", dir=str(out_root)))
+        run_id = run_dir.name
 
     logger = _setup_logger(run_dir / "train.log")
     git_commit = get_git_commit(REPO_ROOT)
@@ -106,8 +139,11 @@ def run_training(
     with (run_dir / "config.yaml").open("w", encoding="utf-8") as f:
         yaml.safe_dump(sanitize_native(cfg), f, sort_keys=False, allow_unicode=True)
 
-    # Load shared cache once
+    # Load shared cache once & apply configured TORCH_HOME before pretrained weight download (P3-02)
     paths = load_paths_config()
+    if "torch_home" in paths:
+        os.environ.setdefault("TORCH_HOME", str(paths["torch_home"]))
+        torch.hub.set_dir(str(paths["torch_home"]))
     cache_path = paths["cache_root"] / str(cfg["data"]["cache"])
     splits_csv = REPO_ROOT / str(cfg["data"]["splits"])
     input_size = int(cfg["data"].get("input_size", 224))
@@ -271,13 +307,10 @@ def run_training(
                 split_file_sha1=train_ds.splits_sha1,
                 git_commit=git_commit,
             )
-            torch.save(ckpt, run_dir / "best.pt")
+            _atomic_torch_save(ckpt, run_dir / "best.pt")
 
-        # Always persist history after each epoch
-        with (run_dir / "history.csv").open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=HISTORY_FIELDS)
-            writer.writeheader()
-            writer.writerows(history_rows)
+        # Always persist history atomically after each epoch (P3-04)
+        _atomic_write_history(history_rows, run_dir / "history.csv")
 
         if should_stop:
             logger.info(
@@ -289,7 +322,7 @@ def run_training(
             )
             break
 
-    # Save last.pt and best val predictions
+    # Save last.pt atomically and best val predictions
     last_ckpt = build_checkpoint_dict(
         model=model,
         cfg=cfg,
@@ -298,7 +331,7 @@ def run_training(
         split_file_sha1=train_ds.splits_sha1,
         git_commit=git_commit,
     )
-    torch.save(last_ckpt, run_dir / "last.pt")
+    _atomic_torch_save(last_ckpt, run_dir / "last.pt")
 
     if best_val_probs is not None and best_val_labels is not None:
         pd.DataFrame(
@@ -315,7 +348,7 @@ def run_training(
         val_thresholds = select_thresholds(best_val_labels, best_val_probs)
         best_ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True)
         best_ckpt["thresholds"] = sanitize_native(val_thresholds)
-        torch.save(best_ckpt, run_dir / "best.pt")
+        _atomic_torch_save(best_ckpt, run_dir / "best.pt")
 
         metrics_val = sanitize_native(
             {

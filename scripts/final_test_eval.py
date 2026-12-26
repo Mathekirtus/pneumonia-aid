@@ -7,6 +7,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -28,9 +29,12 @@ PROTECTED_CODE_PATHS = [
     "src/pneumo/data",
     "src/pneumo/models",
     "src/pneumo/training",
+    "src/pneumo/evaluation",
+    "scripts/final_test_eval.py",
     "configs",
     "data/splits/splits_v1.csv",
 ]
+DEFAULT_AUDIT_PATH = REPO_ROOT / "outputs" / "summary" / "test_eval_audit.json"
 
 
 def _git(*args: str) -> str:
@@ -42,8 +46,18 @@ def _git(*args: str) -> str:
     ).strip()
 
 
-def verify_freeze_guard(force: bool = False) -> dict[str, str]:
-    """Ensure `v0.9-exp-freeze` exists and zero model/data/training/config edits occurred after freeze."""
+def verify_freeze_guard(
+    force: bool = False,
+    audit_path: Path = DEFAULT_AUDIT_PATH,
+) -> dict[str, str]:
+    """Ensure `v0.9-exp-freeze` exists, no prior single-shot Test audit exists, and protected code is unchanged (P0-01)."""
+    if audit_path.exists() and not force:
+        raise RuntimeError(
+            f"Single-shot Test guard triggered: frozen audit already exists at {audit_path}! "
+            "Refusing to re-run Test evaluation and overwrite frozen v1.0 artifacts. "
+            "Pass --force only for an explicitly documented re-evaluation (writes to a separate audit directory)."
+        )
+
     try:
         freeze_commit = _git("rev-parse", "--short", f"{FREEZE_TAG}^{{commit}}")
         head_commit = _git("rev-parse", "--short", "HEAD")
@@ -59,7 +73,7 @@ def verify_freeze_guard(force: bool = False) -> dict[str, str]:
     changed = _git("diff", "--name-only", FREEZE_TAG, "--", *PROTECTED_CODE_PATHS)
     if changed and not force:
         raise RuntimeError(
-            f"Freeze guard failed: protected training/model/data files modified since `{FREEZE_TAG}`:\n{changed}\n"
+            f"Freeze guard failed: protected training/model/data/eval files modified since `{FREEZE_TAG}`:\n{changed}\n"
             "Pass --force only if intentionally re-running and document both results in the report."
         )
     if changed and force:
@@ -99,10 +113,17 @@ def sha256_of_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[str, str]) -> dict[str, Any]:
+def export_representative_weights(
+    summary_df: pd.DataFrame,
+    freeze_info: dict[str, str],
+    out_summary_dir: Path | None = None,
+    rel_dir: Path | None = None,
+) -> dict[str, Any]:
     """Select 1 representative checkpoint per main exp_id strictly by highest Val ROC-AUC (zero Test peeking)."""
-    rel_dir = REPO_ROOT / "outputs" / "release_weights"
-    rel_dir.mkdir(parents=True, exist_ok=True)
+    target_rel_dir = rel_dir if rel_dir is not None else (REPO_ROOT / "outputs" / "release_weights")
+    target_rel_dir.mkdir(parents=True, exist_ok=True)
+    target_summary_dir = out_summary_dir if out_summary_dir is not None else (REPO_ROOT / "outputs" / "summary")
+    target_summary_dir.mkdir(parents=True, exist_ok=True)
 
     target_names = {
         "exp1": "exp1_simple_cnn.pt",
@@ -123,7 +144,7 @@ def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[st
             continue
         best_row = sub.sort_values(["val_roc_auc", "val_pr_auc", "seed"], ascending=[False, False, True]).iloc[0]
         src_ckpt = REPO_ROOT / "outputs" / "runs" / str(best_row["run_id"]) / "best.pt"
-        dst_ckpt = rel_dir / out_name
+        dst_ckpt = target_rel_dir / out_name
         shutil.copy2(src_ckpt, dst_ckpt)
 
         manifest["models"][exp_id] = {
@@ -137,7 +158,7 @@ def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[st
             "sha256": sha256_of_file(dst_ckpt),
         }
 
-    out_json = REPO_ROOT / "outputs" / "summary" / "release_weights_manifest.json"
+    out_json = target_summary_dir / "release_weights_manifest.json"
     out_json.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     return manifest
 
@@ -146,14 +167,30 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run single-shot Test evaluation after v0.9-exp-freeze.")
     parser.add_argument("--all-runs", action="store_true", help="Evaluate all non-smoke runs under outputs/runs.")
     parser.add_argument("--runs-dir", default="outputs/runs")
-    parser.add_argument("--force", action="store_true", help="Bypass freeze guard (prints warning).")
+    parser.add_argument("--force", action="store_true", help="Bypass single-shot freeze guard (writes to timestamped summary dir).")
+    parser.add_argument(
+        "--overwrite-release-weights",
+        action="store_true",
+        help="Explicitly allow re-exporting outputs/release_weights/ (disabled by default when audit already exists).",
+    )
     args = parser.parse_args()
 
     if not args.all_runs:
         raise ValueError("Pass --all-runs to explicitly trigger the single-shot Test evaluation.")
 
-    freeze_info = verify_freeze_guard(force=args.force)
+    audit_already_exists = DEFAULT_AUDIT_PATH.exists()
+    freeze_info = verify_freeze_guard(force=args.force, audit_path=DEFAULT_AUDIT_PATH)
     print(f"Freeze guard OK: tag `{FREEZE_TAG}` @ {freeze_info['freeze_commit']} | HEAD={freeze_info['head_commit']}")
+
+    tz_cn = timezone(timedelta(hours=8))
+    if audit_already_exists:
+        ts_tag = datetime.now(tz_cn).strftime("%Y%m%d-%H%M%S")
+        (REPO_ROOT / "outputs").mkdir(parents=True, exist_ok=True)
+        # B2: Exclusively create a unique rerun directory (prevents same-second concurrent collision)
+        summary_out_dir = Path(tempfile.mkdtemp(prefix=f"summary_rerun_{ts_tag}_", dir=str(REPO_ROOT / "outputs")))
+        print(f"Protected frozen outputs/summary: forced re-eval outputs isolated in {summary_out_dir}")
+    else:
+        summary_out_dir = REPO_ROOT / "outputs" / "summary"
 
     paths = load_paths_config()
     cache = ChestXrayCache(paths["cache_root"] / "cache_256_v1.npz")
@@ -166,7 +203,15 @@ def main() -> int:
 
         ckpt_path = rdir / "best.pt"
         pred_df, ckpt = predict_split(ckpt_path, split="test", device="auto", cache=cache)
-        pred_df.to_csv(rdir / "predictions_test.csv", index=False, encoding="utf-8", lineterminator="\n")
+        if not audit_already_exists:
+            pred_df.to_csv(rdir / "predictions_test.csv", index=False, encoding="utf-8", lineterminator="\n")
+        else:
+            pred_df.to_csv(
+                summary_out_dir / f"{rdir.name}_predictions_test.csv",
+                index=False,
+                encoding="utf-8",
+                lineterminator="\n",
+            )
 
         y_test = pred_df["label_idx"].to_numpy()
         p_test = pred_df["prob_pneumonia"].to_numpy()
@@ -178,7 +223,6 @@ def main() -> int:
         at_05 = compute_metrics(y_test, p_test, threshold=0.5)
         ci = bootstrap_auc_ci(y_test, p_test, n_boot=1000, seed=2026)
 
-        # Subtype recall breakdown (bacteria vs virus) at Val balanced threshold
         bact_mask = pred_df["subtype"] == "bacteria"
         vir_mask = pred_df["subtype"] == "virus"
         subtype_recall = {
@@ -203,7 +247,12 @@ def main() -> int:
                 "subtype_recall_at_balanced": subtype_recall,
             }
         )
-        (rdir / "metrics_test.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+        if not audit_already_exists:
+            (rdir / "metrics_test.json").write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+        else:
+            (summary_out_dir / f"{rdir.name}_metrics_test.json").write_text(
+                json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
         evaluated_runs.append(rdir.name)
         print(
             f"  [TEST] {rdir.name:36s} | AUC={at_bal['roc_auc']:.4f} [{ci['auc_ci95_low']:.4f},{ci['auc_ci95_high']:.4f}] | "
@@ -211,10 +260,22 @@ def main() -> int:
             f"F1={at_bal['f1']:.4f} | bact={subtype_recall['bacteria_recall']:.3f} vir={subtype_recall['virus_recall']:.3f}"
         )
 
-    summary_df, agg_df = summarize_runs(runs_dir=args.runs_dir, out_dir="outputs/summary")
-    manifest = export_representative_weights(summary_df, freeze_info)
+    # B1: Summarize using THIS rerun's isolated metrics when audit_already_exists=True (never stale metrics!)
+    summary_df, agg_df = summarize_runs(
+        runs_dir=args.runs_dir,
+        out_dir=summary_out_dir,
+        test_metrics_dir=summary_out_dir if audit_already_exists else None,
+        allow_overwrite_frozen=False,
+    )
 
-    tz_cn = timezone(timedelta(hours=8))
+    manifest = None
+    if not audit_already_exists:
+        manifest = export_representative_weights(summary_df, freeze_info, out_summary_dir=summary_out_dir)
+    elif args.overwrite_release_weights:
+        manifest = export_representative_weights(summary_df, freeze_info, out_summary_dir=summary_out_dir)
+    else:
+        print("Skipped exporting outputs/release_weights/ (pass --overwrite-release-weights to explicitly replace).")
+
     audit = {
         "executed_at": datetime.now(tz_cn).isoformat(timespec="seconds"),
         "freeze_tag": FREEZE_TAG,
@@ -223,9 +284,8 @@ def main() -> int:
         "num_runs_evaluated": len(evaluated_runs),
         "runs": evaluated_runs,
     }
-    (REPO_ROOT / "outputs" / "summary" / "test_eval_audit.json").write_text(
-        json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8"
-    )
+    audit_target = summary_out_dir / "test_eval_audit.json"
+    audit_target.write_text(json.dumps(audit, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("\n=== AGGREGATED TEST RESULTS (mean ± std) ===")
     cols = [
@@ -235,9 +295,10 @@ def main() -> int:
     ]
     print(agg_df[[c for c in cols if c in agg_df.columns]].to_string(index=False))
 
-    print("\n=== REPRESENTATIVE WEIGHTS EXPORTED ===")
-    for k, v in manifest["models"].items():
-        print(f"  {k}: {v['filename']} <- {v['run_id']} (Val AUC={v['val_roc_auc']:.4f}, Test AUC={v['test_roc_auc']:.4f}, {v['size_mb']} MB)")
+    if manifest is not None:
+        print("\n=== REPRESENTATIVE WEIGHTS EXPORTED ===")
+        for k, v in manifest["models"].items():
+            print(f"  {k}: {v['filename']} <- {v['run_id']} (Val AUC={v['val_roc_auc']:.4f}, Test AUC={v['test_roc_auc']:.4f}, {v['size_mb']} MB)")
     return 0
 
 

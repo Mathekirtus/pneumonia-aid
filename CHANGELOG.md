@@ -2,6 +2,17 @@
 
 所有重要阶段变更按时间倒序记录（每次合并 `main` 或完成关键里程碑时追加）。
 
+## [v1.0.1] - 2026-12-26 (`fix/v1.0.1-backend-hardening` · Codex + Antigravity 联合后端审查加固)
+- **严格零破坏 `v1.0` 冻结成果**：保留全部 4 个 Release 权重、`splits_v1.csv`（`data-v1`）及已发布 14 次 Test 指标，仅落地 19 项 `Safe` 后端可靠性、安全与交互正确性加固（另 5 项 `Frozen-Impact` 改进留痕于 `docs/design-decisions.md` D-17）。
+- **冻结证据与人工复核防误覆盖（P0-01 / P2-02 / P2-09）**：`scripts/final_test_eval.py` 扩展受保护路径并在已有 `test_eval_audit.json` 时默认拒跑、强制重跑隔离至时间戳目录且默认保护 `release_weights/`；`evaluate_val_run` 默认改为只读权重；`scripts/failure_gallery.py` 重跑时按 `image_id` 自动保留已完成的人工复核评级与图注。
+- **在线推理与 Grad-CAM 核心加固（P1-01/02/03/04/07/08 / P2-08/10 / P3-05）**：
+  - CUDA 异常/OOM 回退改用独立 CPU `ModelBundle` 副本，彻底消除共享单例污染与 Grad-CAM 设备不匹配；
+  - `ModelBundle` 增加 `threading.RLock`，`GradCAM` 改用 `torch.autograd.grad` 消除多会话 hook 串图与参数梯度污染（CPU 热态总耗时从 `104.8 ms` 降至 `86.4 ms`）；
+  - 前端拆离概率缓存 `(img_sha1, ckpt_sha256)` 与 CAM 缓存 `(img_sha1, ckpt_sha256, target_class_idx)`，修复滑块翻转预测类别后仍展示旧类别热图的缺陷；恢复 4 位精确冻结阈值与 `constraint_met` 提示；
+  - 统一 EXIF/16 位/RGBA 显示图管线、像素头预算拦截解压炸弹（≤ 40 MP / 8192px）与非有限数值阻断、文件版本感知权重缓存 + Release SHA256 校验、上传文件名 HTML 转义。
+- **数据/训练/工程卫生加固（P1-05 / P2-06/07 / P3-01..04）**：`ChestXrayDataset` 与 `predict_split` 无条件强制 cache/split/checkpoint 三方 SHA1 校验；精确加权 CrossEntropy 轮次损失累计；早停忽略 NaN/Inf；`_base_` 循环继承检测与 `TORCH_HOME` 生效；`.npz`/`.pt`/`history.csv` 原子写盘；`latency.py` 恢复 CPU 线程数；`pyproject.toml` 升级至 `1.0.1` 并补齐核心依赖。
+- **验证门禁升级**：新增 `tests/test_backend_hardening.py`（21 项零数据回归测试，完整覆盖 B1–B6 复审闭环与边缘场景），全量 `pytest -q` 升至 **`52 passed`**，GPU/CPU 双模式无头 `AppTest` 7/7 全通过（含官方 4 个 Release 权重零误报切换）。
+
 ## [v1.0] - 2026-12-20 (`w4-docs-release` 合并至 `main`，关闭 Issue #6，正式发布)
 - **文档与交付封装定稿**：升级正式版 `README.md`（零数据体验指南 + 14 次 Test 汇总 + SHA256 表）、新增 Mitchell et al. 标准模型卡 `docs/model_card.md` 与 4 分 15 秒演示视频分镜脚本 `docs/video_script.md`；对齐 `ui_components.py` 对 `split_stats.json` 的键名读取。
 - **GitHub Release `v1.0` 发布**：托管 4 个按最高 Val AUC 选出的代表性权重（`exp4_mobilenet_v2.pt`、`exp3_resnet18.pt`、`exp2_cnn_aug_wce.pt`、`exp1_simple_cnn.pt`，总计 `54.41 MB`，均通过 `weights_only=True` 与 SHA256 校验）。

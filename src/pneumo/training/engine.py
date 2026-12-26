@@ -89,6 +89,14 @@ def build_scheduler(
     return SequentialLR(optimizer, schedulers=[warmup, cosine], milestones=[warmup_epochs])
 
 
+def _batch_loss_weight(criterion: nn.Module, labels: torch.Tensor) -> float:
+    """Return exact denominator used by weighted CrossEntropyLoss(reduction='mean') (P2-06)."""
+    weight = getattr(criterion, "weight", None)
+    if isinstance(weight, torch.Tensor):
+        return float(weight[labels].sum().item())
+    return float(labels.size(0))
+
+
 def train_one_epoch(
     model: nn.Module,
     loader: DataLoader,
@@ -99,7 +107,8 @@ def train_one_epoch(
     grad_clip: float = 1.0,
 ) -> dict[str, float]:
     model.train()
-    total_loss = 0.0
+    total_loss_num = 0.0
+    total_loss_den = 0.0
     correct = 0
     total = 0
 
@@ -109,7 +118,7 @@ def train_one_epoch(
         labels = labels.to(device, non_blocking=False)
 
         optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=amp_enabled):
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
             logits = model(images)
             loss = criterion(logits, labels)
 
@@ -119,13 +128,15 @@ def train_one_epoch(
         optimizer.step()
 
         bs = labels.size(0)
-        total_loss += float(loss.item()) * bs
+        w_den = _batch_loss_weight(criterion, labels)
+        total_loss_num += float(loss.item()) * w_den
+        total_loss_den += w_den
         preds = logits.argmax(dim=1)
         correct += int((preds == labels).sum().item())
         total += bs
 
     return {
-        "train_loss": total_loss / max(total, 1),
+        "train_loss": total_loss_num / max(total_loss_den, 1e-12),
         "train_acc": correct / max(total, 1),
     }
 
@@ -140,8 +151,8 @@ def evaluate_loader(
 ) -> tuple[dict[str, float], np.ndarray, np.ndarray]:
     """Run validation forward pass and return (metrics_dict, y_true, probs_pneumonia)."""
     model.eval()
-    total_loss = 0.0
-    total = 0
+    total_loss_num = 0.0
+    total_loss_den = 0.0
     all_labels: list[np.ndarray] = []
     all_probs: list[np.ndarray] = []
 
@@ -150,14 +161,14 @@ def evaluate_loader(
         images = images.to(device, non_blocking=False)
         labels_dev = labels.to(device, non_blocking=False)
 
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=amp_enabled):
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=amp_enabled):
             logits = model(images)
             loss = criterion(logits, labels_dev)
 
         probs = torch.softmax(logits.float(), dim=1)[:, 1].cpu().numpy()
-        bs = labels.size(0)
-        total_loss += float(loss.item()) * bs
-        total += bs
+        w_den = _batch_loss_weight(criterion, labels_dev)
+        total_loss_num += float(loss.item()) * w_den
+        total_loss_den += w_den
         all_labels.append(labels.numpy())
         all_probs.append(probs)
 
@@ -176,7 +187,7 @@ def evaluate_loader(
         rec_05 = 0.0
 
     metrics = {
-        "val_loss": total_loss / max(total, 1),
+        "val_loss": total_loss_num / max(total_loss_den, 1e-12),
         "val_acc": acc,
         "val_roc_auc": roc_auc,
         "val_pr_auc": pr_auc,

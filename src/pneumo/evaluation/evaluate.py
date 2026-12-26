@@ -45,13 +45,25 @@ def predict_split(
 
     eval_tf = build_transforms(train=False, augment=False, input_size=input_size)
     ds = ChestXrayDataset(split=split, transform=eval_tf, cache=cache, splits_csv=splits_csv)
+
+    ckpt_split_sha1 = str(ckpt.get("split_file_sha1") or "").strip()
+    if not ckpt_split_sha1:
+        raise ValueError(
+            "Checkpoint is missing required `split_file_sha1`; refusing to evaluate unverified checkpoint (P1-05/B3)."
+        )
+    if ckpt_split_sha1 != ds.splits_sha1:
+        raise ValueError(
+            f"Checkpoint/split SHA1 mismatch: ckpt={ckpt_split_sha1}, splits_csv={ds.splits_sha1}. "
+            "Refusing to evaluate checkpoint against a different data split (P1-05)."
+        )
+
     loader = DataLoader(ds, batch_size=64, shuffle=False, num_workers=0, pin_memory=(dev.type == "cuda"))
 
     all_probs: list[np.ndarray] = []
     amp_enabled = dev.type == "cuda"
     for images, _ in loader:
         images = images.to(dev)
-        with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=amp_enabled):
+        with torch.autocast(device_type=dev.type, dtype=torch.bfloat16, enabled=amp_enabled):
             logits = model(images)
         probs = torch.softmax(logits.float(), dim=1)[:, 1].cpu().numpy()
         all_probs.append(probs)
@@ -71,14 +83,24 @@ def predict_split(
 
 def evaluate_val_run(
     run_dir: str | Path,
-    update_checkpoint: bool = True,
+    update_checkpoint: bool = False,
     cache: ChestXrayCache | None = None,
 ) -> dict[str, Any]:
-    """Evaluate best.pt on Val split, select 3 Val thresholds, save metrics_val.json & update best.pt."""
+    """Evaluate best.pt on Val split, select 3 Val thresholds, save metrics_val.json.
+
+    Defaults to read-only checkpoint (`update_checkpoint=False`) so re-evaluating a frozen
+    checkpoint never silently mutates `best.pt` thresholds (P2-02).
+    """
     rdir = Path(run_dir)
     ckpt_path = rdir / "best.pt"
     if not ckpt_path.exists():
         raise FileNotFoundError(f"Checkpoint not found: {ckpt_path}")
+
+    # Fail fast BEFORE writing predictions_val.csv / metrics_val.json if update is forbidden (B2/P2-02)
+    if update_checkpoint and (rdir / "metrics_test.json").exists():
+        raise RuntimeError(
+            f"Refusing to mutate checkpoint thresholds for already Test-evaluated run: {rdir.name} (P2-02)."
+        )
 
     pred_df, ckpt = predict_split(ckpt_path, split="val", cache=cache)
     pred_df.to_csv(rdir / "predictions_val.csv", index=False, encoding="utf-8", lineterminator="\n")
@@ -108,18 +130,24 @@ def evaluate_val_run(
     if update_checkpoint:
         ckpt_cpu = torch.load(ckpt_path, map_location="cpu", weights_only=True)
         ckpt_cpu["thresholds"] = sanitize_native(thresholds)
-        torch.save(ckpt_cpu, ckpt_path)
+        tmp_ckpt = ckpt_path.with_name(f".{ckpt_path.name}.{id(ckpt_cpu)}.tmp")
+        torch.save(ckpt_cpu, tmp_ckpt)
+        tmp_ckpt.replace(ckpt_path)
 
     return result
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate a run's best.pt on Val and update Val thresholds.")
+    parser = argparse.ArgumentParser(description="Evaluate a run's best.pt on Val (read-only checkpoint by default).")
     parser.add_argument("--run-dir", required=True, help="Path to run directory under outputs/runs/.")
-    parser.add_argument("--no-update-ckpt", action="store_true", help="Do not write thresholds back to best.pt.")
+    parser.add_argument(
+        "--update-ckpt",
+        action="store_true",
+        help="Explicitly write recomputed Val thresholds back to best.pt (blocked if metrics_test.json exists).",
+    )
     args = parser.parse_args()
 
-    res = evaluate_val_run(args.run_dir, update_checkpoint=not args.no_update_ckpt)
+    res = evaluate_val_run(args.run_dir, update_checkpoint=args.update_ckpt)
     print(f"=== VAL EVAL: {res['run_id']} ===")
     print("Thresholds (Val):", res["thresholds"])
     bal = res["at_balanced"]

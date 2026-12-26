@@ -1,7 +1,8 @@
-"""Generate Tab2 FN/FP failure gallery and 20-image Grad-CAM manual review sheet (W3 Task 3.4)."""
+"""Generate Tab2 FN/FP failure gallery and 20-image Grad-CAM manual review sheet (v1.0.1 hardened)."""
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 from typing import Any
@@ -23,16 +24,15 @@ plt.rcParams["figure.dpi"] = 180
 
 
 def _describe_case(row: pd.Series, prob: float, thr: float, roi: float, corner: float) -> str:
+    """Build strictly objective metadata tags without unverified radiological diagnosis claims (P2-09)."""
     tags: list[str] = []
     ar = float(row["width"]) / max(1.0, float(row["height"]))
     if ar >= 1.75:
         tags.append(f"宽扁裁剪(AR={ar:.2f})")
     elif ar <= 1.05:
         tags.append(f"偏方构图(AR={ar:.2f})")
-    if row["subtype"] == "virus":
-        tags.append("病毒性弥散浸润")
-    elif row["subtype"] == "bacteria":
-        tags.append("细菌性实变")
+    if row["subtype"] in {"virus", "bacteria", "normal"}:
+        tags.append(f"标注亚型:{row['subtype']}")
     if abs(prob - thr) < 0.15:
         tags.append("近阈值边界")
     if roi < 0.55 and roi > 0:
@@ -40,12 +40,13 @@ def _describe_case(row: pd.Series, prob: float, thr: float, roi: float, corner: 
     if corner > 0.10:
         tags.append(f"四角伪影偏高({corner*100:.0f}%)")
     if not tags:
-        tags.append("典型肺野模糊/重叠征象")
+        tags.append("未触发几何/边缘告警")
     return "；".join(tags)
 
 
-def _save_side_by_side(orig_path: Path, overlay_arr: np.ndarray, out_path: Path, target_h: int = 280) -> None:
-    orig = Image.open(orig_path).convert("RGB")
+def _save_side_by_side(orig_rgb: Image.Image, overlay_arr: np.ndarray, out_path: Path, target_h: int = 280) -> None:
+    """Save EXIF/16-bit aligned display_rgb alongside Grad-CAM overlay (P1-08)."""
+    orig = orig_rgb.convert("RGB")
     ov = Image.fromarray(overlay_arr).convert("RGB")
     w, h = orig.size
     new_w = max(64, int(round(w * (target_h / max(1, h)))))
@@ -60,7 +61,49 @@ def _save_side_by_side(orig_path: Path, overlay_arr: np.ndarray, out_path: Path,
     canvas.save(out_path, format="JPEG", quality=88)
 
 
+def save_manual_review_csv_preserving_grades(
+    rev_df: pd.DataFrame,
+    csv_path: Path,
+    overwrite_manual_review: bool = False,
+) -> Path:
+    """Never overwrite or drop ANY human-authored grades or notes in manual_review_20.csv (P2-09/B5).
+
+    If `csv_path` already exists with ANY non-empty `grade_A_B_C_D` OR `reviewer_note` and
+    `overwrite_manual_review=False`, leave `csv_path` 100% untouched on disk and write the new
+    blank sheet strictly to `manual_review_20_template.csv`.
+    """
+    if csv_path.exists() and not overwrite_manual_review:
+        existing = pd.read_csv(
+            csv_path,
+            dtype={"grade_A_B_C_D": str, "reviewer_note": str},
+            keep_default_na=False,
+        )
+        has_grades = (
+            "grade_A_B_C_D" in existing.columns
+            and existing["grade_A_B_C_D"].fillna("").str.strip().ne("").any()
+        )
+        has_notes = (
+            "reviewer_note" in existing.columns
+            and existing["reviewer_note"].fillna("").str.strip().ne("").any()
+        )
+        if has_grades or has_notes:
+            tpl_path = csv_path.with_name(f"{csv_path.stem}_template.csv")
+            rev_df.to_csv(tpl_path, index=False, encoding="utf-8", lineterminator="\n")
+            return tpl_path
+
+    rev_df.to_csv(csv_path, index=False, encoding="utf-8", lineterminator="\n")
+    return csv_path
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate Tab2 failure gallery & 20-image Grad-CAM review sheet.")
+    parser.add_argument(
+        "--overwrite-manual-review",
+        action="store_true",
+        help="Explicitly wipe existing grades in outputs/summary/manual_review_20.csv (disabled by default).",
+    )
+    args = parser.parse_args()
+
     summary_dir = REPO_ROOT / "outputs" / "summary"
     manifest = json.loads((summary_dir / "release_weights_manifest.json").read_text(encoding="utf-8"))
     exp4_info = manifest["models"]["exp4"]
@@ -85,6 +128,7 @@ def main() -> int:
     fn_df = df[(df["label_idx"] == 1) & (df["pred_idx"] == 0)].sort_values("prob_pneumonia", ascending=True)
 
     fail_records: list[dict[str, Any]] = []
+    raw_fp32_by_id: dict[str, float] = {}
     for err_type, sub_df in [("FP", fp_df), ("FN", fn_df)]:
         for rank, (_, row) in enumerate(sub_df.iterrows(), start=1):
             img_path = raw_root / row["rel_path"]
@@ -96,10 +140,12 @@ def main() -> int:
                 cam_arr = res["cam"]
                 target_used = "pred"
 
+            raw_fp32 = float(res["prob_pneumonia"])
+            raw_fp32_by_id[str(row["image_id"])] = raw_fp32
             roi = cam_roi_ratio(cam_arr)
             corner = cam_corner_ratio(cam_arr)
             out_rel = Path("outputs") / "figures" / "failures" / f"{err_type}_{rank:02d}.jpg"
-            _save_side_by_side(img_path, res["overlay"], REPO_ROOT / out_rel)
+            _save_side_by_side(res["display_rgb"], res["overlay"], REPO_ROOT / out_rel)
 
             fail_records.append(
                 {
@@ -110,7 +156,7 @@ def main() -> int:
                     "subtype": row["subtype"],
                     "pred_label": "PNEUMONIA" if int(row["pred_idx"]) == 1 else "NORMAL",
                     "prob_pneumonia": round(float(row["prob_pneumonia"]), 4),
-                    "prob_fp32": round(float(res["prob_pneumonia"]), 4),
+                    "prob_fp32": round(raw_fp32, 4),
                     "threshold": round(thr, 4),
                     "width": int(row["width"]),
                     "height": int(row["height"]),
@@ -128,9 +174,13 @@ def main() -> int:
     print(f"Saved {len(fail_out)} failure cases ({len(fp_df)} FP + {len(fn_df)} FN) to outputs/summary/failure_cases.csv")
 
     # 2. Build 20-image Grad-CAM manual review grid (5 TP, 5 TN, 5 FP, 5 FN, seed=2026)
-    # Exclude bf16/fp32 threshold-boundary flips from FP/FN pools so displayed P(pneu) always matches group label
-    fp_consistent_ids = set(fail_out[(fail_out["error_type"] == "FP") & (fail_out["prob_fp32"] >= thr)]["image_id"])
-    fn_consistent_ids = set(fail_out[(fail_out["error_type"] == "FN") & (fail_out["prob_fp32"] < thr)]["image_id"])
+    # Compare raw unrounded FP32 probability against full-precision thr (P2-09)
+    fp_consistent_ids = {
+        str(iid) for iid in fp_df["image_id"].tolist() if raw_fp32_by_id.get(str(iid), -1.0) >= thr
+    }
+    fn_consistent_ids = {
+        str(iid) for iid in fn_df["image_id"].tolist() if raw_fp32_by_id.get(str(iid), 2.0) < thr
+    }
 
     rng = np.random.default_rng(2026)
     tp_pool = df[(df["label_idx"] == 1) & (df["pred_idx"] == 1)].reset_index(drop=True)
@@ -164,7 +214,6 @@ def main() -> int:
             row = gdf.iloc[c_i]
             img_path = raw_root / row["rel_path"]
 
-            # For TN, visualize predicted class (NORMAL) so heatmap reflects actual decision support instead of blank 0-CAM
             preferred_target = "pred" if gcode == "TN" else "pneumonia"
             res = predict(img_path, bundle, threshold=thr, with_cam=True, cam_target=preferred_target)
             cam_arr = res["cam"]
@@ -228,9 +277,15 @@ def main() -> int:
     plt.close(fig)
 
     rev_df = pd.DataFrame(review_rows)
-    rev_df.to_csv(summary_dir / "manual_review_20.csv", index=False, encoding="utf-8", lineterminator="\n")
+    csv_target = summary_dir / "manual_review_20.csv"
+    written_path = save_manual_review_csv_preserving_grades(
+        rev_df, csv_target, overwrite_manual_review=args.overwrite_manual_review
+    )
     print(f"Saved 20-image manual review grid to {out_grid} ({out_grid.stat().st_size / 1024:.0f} KB)")
-    print(f"Saved blank grading CSV to {summary_dir / 'manual_review_20.csv'}")
+    if written_path != csv_target:
+        print(f"Preserved existing human grades in {csv_target}; wrote blank template to {written_path}")
+    else:
+        print(f"Saved grading CSV to {csv_target}")
     return 0
 
 

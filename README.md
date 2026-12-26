@@ -37,7 +37,7 @@ git clone https://github.com/Mathekirtus/pneumonia-aid.git
 cd pneumonia-aid
 python -m pip install -e .
 ```
-> 推荐环境：Python 3.11 + PyTorch 2.x（GPU 或纯 CPU 均可运行；无 GPU 时自动回退 CPU，热态含 Grad-CAM 约 `103 ms/张`）。
+> 推荐环境：Python 3.11 + PyTorch 2.x（GPU 或纯 CPU 均可运行；无 GPU 时自动回退 CPU，热态含 Grad-CAM 约 `86 ms/张`）。
 
 ### 2. 下载 4 个预训练 Release 权重（合计 54.41 MB）
 从 [GitHub Release v1.0](https://github.com/Mathekirtus/pneumonia-aid/releases/tag/v1.0) 下载以下 4 个 `.pt` 权重放入 `outputs/release_weights/`（全部按最高 Val ROC-AUC 选出，兼容 `torch.load(..., weights_only=True)`）：
@@ -71,16 +71,18 @@ Copy-Item configs\paths.example.yaml configs\paths.yaml
 # 2. 校验原始图像、生成 256x256 内存缓存并跑自动化测试
 python scripts/check_raw.py
 python -m pneumo.data.cache --config configs/data.yaml
-pytest -q                                          # 31 项全量门禁（或加 -m "not gpu and not data and not slow" 跑快速门禁）
+pytest -q                                          # 52 项全量门禁（或加 -m "not gpu and not data and not slow" 跑快速门禁）
 
 # 3. 批量运行全部 14 次受控训练（RTX 5070 Laptop 约 47 分钟）
 pwsh scripts/run_all_experiments.ps1
 
-# 4. 封存测试集评估、全套图表、失败画廊与 8 张脱敏样例（均支持单命令复现）
-python scripts/final_test_eval.py --all-runs
-python scripts/make_figures.py --summary outputs/summary
+# 4. 封存测试集复核、全套图表、失败画廊与 8 张脱敏样例
+# 注：仓库已含冻结审计 outputs/summary/test_eval_audit.json，默认拒跑防覆盖；
+# 传 --force 仅把独立复核结果隔离写入 outputs/summary_rerun_<时间戳>_<id>/，不改动冻结 outputs/summary/ 与 release_weights/
+python scripts/final_test_eval.py --all-runs --force
+python scripts/make_figures.py --summary outputs/summary   # 基于冻结汇总与 manifest 重绘全部 12 张图
 python scripts/export_demo_samples.py
-python scripts/failure_gallery.py
+python scripts/failure_gallery.py                        # 自动保留已完成的人工复核评级 CSV
 ```
 
 ---
@@ -94,7 +96,7 @@ python scripts/failure_gallery.py
 - `outputs/summary/`：14 次实验汇总表、全量 Test Grad-CAM ROI 统计、30 例失败案例表与 20 图人工复核定稿表
 - `outputs/figures/`：全部 18 张 EDA/实验/Grad-CAM 出版级图表与 30 例失败案例并排对比图
 - `scripts/`：环境自检、数据校验、EDA、批量实验、一次性 Test 评估、自动出图与失败画廊脚本
-- `tests/`：4 个核心 `pytest` 门禁套件（31 项单元测试与集成测试）
+- `tests/`：5 个核心 `pytest` 门禁套件（52 项单元测试与集成测试，含并发安全、防覆盖、三方 SHA1 强制校验、官方权重映射与 EXIF/16 位回归测试）
 - `docs/`：需求文档、接口契约 `interfaces.md`、架构说明 `ARCHITECTURE.md`、模型卡 `model_card.md`、图表资产对照 `report_assets.md`、技术决策留痕 `design-decisions.md` 与推进日志 `PROGRESS_LOG.md`
 
 ---
