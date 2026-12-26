@@ -99,9 +99,17 @@ for ($i = 0; $i -lt $jobs.Count; $i++) {
 
 Write-Output "`n=== Running Latency Benchmarks ==="
 & $py -m pneumo.evaluation.latency --runs-dir outputs/runs
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "Latency benchmark exited with code $LASTEXITCODE"
+    $failed += "latency_benchmark"
+}
 
-Write-Output "`n=== Summarizing Val Metrics ==="
-& $py -m pneumo.evaluation.summarize
+Write-Output "`n=== Summarizing Val Metrics (isolated from frozen outputs/summary) ==="
+& $py -m pneumo.evaluation.summarize --out-dir outputs/summary_dev
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "Val summary exited with code $LASTEXITCODE"
+    $failed += "summarize_dev"
+}
 
 $swAll.Stop()
 Write-Output "`n=== Batch Finished in $([math]::Round($swAll.Elapsed.TotalMinutes,2)) min | Failures: $($failed.Count) ==="

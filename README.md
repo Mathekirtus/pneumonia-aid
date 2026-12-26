@@ -71,16 +71,16 @@ Copy-Item configs\paths.example.yaml configs\paths.yaml
 # 2. 校验原始图像、生成 256x256 内存缓存并跑自动化测试
 python scripts/check_raw.py
 python -m pneumo.data.cache --config configs/data.yaml
-pytest -q                                          # 49 项全量门禁（或加 -m "not gpu and not data and not slow" 跑快速门禁）
+pytest -q                                          # 52 项全量门禁（或加 -m "not gpu and not data and not slow" 跑快速门禁）
 
 # 3. 批量运行全部 14 次受控训练（RTX 5070 Laptop 约 47 分钟）
 pwsh scripts/run_all_experiments.ps1
 
 # 4. 封存测试集评估、全套图表、失败画廊与 8 张脱敏样例
 # 注：仓库已含冻结审计 outputs/summary/test_eval_audit.json，默认拒跑防覆盖；
-# 若需在复现目录独立复核 Test 指标，请加 --force（结果将自动隔离输出至 outputs/summary_rerun_<时间戳>/，绝不覆盖 v1.0）
+# 若需在复现目录独立复核 Test 指标，请加 --force（结果隔离输出至 outputs/summary_rerun_<时间戳>_<id>/，绝不覆盖 v1.0）
 python scripts/final_test_eval.py --all-runs --force
-python scripts/make_figures.py --summary outputs/summary
+python scripts/make_figures.py --summary outputs/summary_rerun_<时间戳>_<id> --out-dir outputs/figures_rerun
 python scripts/export_demo_samples.py
 python scripts/failure_gallery.py
 ```
@@ -96,7 +96,7 @@ python scripts/failure_gallery.py
 - `outputs/summary/`：14 次实验汇总表、全量 Test Grad-CAM ROI 统计、30 例失败案例表与 20 图人工复核定稿表
 - `outputs/figures/`：全部 18 张 EDA/实验/Grad-CAM 出版级图表与 30 例失败案例并排对比图
 - `scripts/`：环境自检、数据校验、EDA、批量实验、一次性 Test 评估、自动出图与失败画廊脚本
-- `tests/`：5 个核心 `pytest` 门禁套件（49 项单元测试与集成测试，含并发安全、防覆盖、三方 SHA1 强制校验、官方权重映射与 EXIF/16 位回归测试）
+- `tests/`：5 个核心 `pytest` 门禁套件（52 项单元测试与集成测试，含并发安全、防覆盖、三方 SHA1 强制校验、官方权重映射与 EXIF/16 位回归测试）
 - `docs/`：需求文档、接口契约 `interfaces.md`、架构说明 `ARCHITECTURE.md`、模型卡 `model_card.md`、图表资产对照 `report_assets.md`、技术决策留痕 `design-decisions.md` 与推进日志 `PROGRESS_LOG.md`
 
 ---

@@ -73,7 +73,11 @@ def save_manual_review_csv_preserving_grades(
     blank sheet strictly to `manual_review_20_template.csv`.
     """
     if csv_path.exists() and not overwrite_manual_review:
-        existing = pd.read_csv(csv_path, dtype={"grade_A_B_C_D": str, "reviewer_note": str})
+        existing = pd.read_csv(
+            csv_path,
+            dtype={"grade_A_B_C_D": str, "reviewer_note": str},
+            keep_default_na=False,
+        )
         has_grades = (
             "grade_A_B_C_D" in existing.columns
             and existing["grade_A_B_C_D"].fillna("").str.strip().ne("").any()

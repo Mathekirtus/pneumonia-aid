@@ -136,8 +136,8 @@ def summarize_runs(
                     "thr_balanced": thr.get("balanced", np.nan),
                     "thr_high_sens": thr.get("high_sensitivity", np.nan),
                     "thr_high_spec": thr.get("high_specificity", np.nan),
-                    "git_commit": str(ckpt.get("git_commit", "unknown")),
-                    "split_sha1": str(ckpt.get("split_file_sha1", "")),
+                    "git_commit": str(ckpt.get("git_commit") or "unknown"),
+                    "split_sha1": str(ckpt.get("split_file_sha1") or "").strip(),
                 }
             )
 

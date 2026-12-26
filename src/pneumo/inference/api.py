@@ -47,10 +47,20 @@ class ModelBundle:
     ckpt_sha256: str = ""
 
 
+def _safe_cuda_empty_cache() -> None:
+    """Clear CUDA cache defensively so a broken CUDA context cannot abort CPU fallback (B6)."""
+    try:
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
+
+
 def _build_cpu_fallback_bundle(bundle: ModelBundle) -> ModelBundle:
     """Create an isolated CPU ModelBundle copy without mutating the shared cached GPU bundle (P1-01/B6).
 
-    Falls back to reloading from `bundle.ckpt_path` on CPU if the GPU CUDA context is broken.
+    Falls back to reloading from `bundle.ckpt_path` on CPU if the GPU CUDA context is broken,
+    verifying SHA256 against `bundle.ckpt_sha256` before accepting reloaded weights.
     """
     model_name = str(bundle.meta["model_name"])
     arch_kwargs = dict(bundle.meta["arch_kwargs"])
@@ -60,7 +70,14 @@ def _build_cpu_fallback_bundle(bundle: ModelBundle) -> ModelBundle:
         cpu_state = {k: v.detach().cpu() for k, v in bundle.model.state_dict().items()}
     except RuntimeError:
         if bundle.ckpt_path is not None and bundle.ckpt_path.exists():
-            ckpt = torch.load(bundle.ckpt_path, map_location=cpu_dev, weights_only=True)
+            raw_bytes = bundle.ckpt_path.read_bytes()
+            actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+            if bundle.ckpt_sha256 and actual_sha != bundle.ckpt_sha256:
+                raise RuntimeError(
+                    f"CPU fallback reload aborted: checkpoint SHA256 changed on disk "
+                    f"({actual_sha[:12]} != {bundle.ckpt_sha256[:12]})."
+                )
+            ckpt = torch.load(io.BytesIO(raw_bytes), map_location=cpu_dev, weights_only=True)
             cpu_state = ckpt["state_dict"]
         else:
             raise
@@ -172,8 +189,7 @@ def _forward_with_fallback(
         except RuntimeError as exc:
             if bundle.device.type == "cuda" and _is_recoverable_cuda_error(exc):
                 warnings_list.append("GPU 推理发生设备/显存异常，已使用独立 CPU 副本安全完成推理。")
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                _safe_cuda_empty_cache()
                 cpu_bundle = _build_cpu_fallback_bundle(bundle)
                 cpu_batch = tensor.unsqueeze(0).to(cpu_bundle.device)
                 with torch.inference_mode():
@@ -220,8 +236,7 @@ def compute_cam(
         except RuntimeError as exc:
             if bundle.device.type == "cuda" and _is_recoverable_cuda_error(exc):
                 warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已尝试使用独立 CPU 副本降级完成。")
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                _safe_cuda_empty_cache()
                 try:
                     active_bundle = _build_cpu_fallback_bundle(bundle)
                     cpu_batch = tensor.unsqueeze(0).to(active_bundle.device)
@@ -318,8 +333,7 @@ def predict(
         except RuntimeError as exc:
             if active_bundle.device.type == "cuda" and _is_recoverable_cuda_error(exc):
                 warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已尝试使用独立 CPU 副本降级完成。")
-                if torch.cuda.is_available():
-                    torch.cuda.empty_cache()
+                _safe_cuda_empty_cache()
                 try:
                     cpu_bundle = _build_cpu_fallback_bundle(active_bundle)
                     cpu_batch = tensor.unsqueeze(0).to(cpu_bundle.device)

@@ -490,6 +490,98 @@ def test_p2_02_evaluate_val_run_fails_fast_before_overwriting_val_files(tmp_path
     assert (rdir / "metrics_val.json").read_text(encoding="utf-8") == sentinel
 
 
+def test_b3_explicit_none_split_sha1_rejected_in_summarize(tmp_path: Path, small_ckpt_path: Path) -> None:
+    """Explicit None in checkpoint split_file_sha1 must NOT become string 'None' and bypass check."""
+    from pneumo.evaluation.summarize import summarize_runs
+
+    ckpt = torch.load(small_ckpt_path, map_location="cpu", weights_only=True)
+    ckpt["train_config"]["exp_id"] = "exp1"
+    ckpt["train_config"]["loss"] = {"class_weight": None}
+    ckpt["split_file_sha1"] = None
+
+    runs_dir = tmp_path / "runs_none_sha"
+    rdir = runs_dir / "exp1_simple_cnn_s42_20261226-000001"
+    rdir.mkdir(parents=True)
+    torch.save(ckpt, rdir / "best.pt")
+    pd.DataFrame([{"epoch": 1, "epoch_time_s": 5.0}]).to_csv(rdir / "history.csv", index=False)
+
+    with pytest.raises(ValueError, match="Missing/empty split_sha1"):
+        summarize_runs(runs_dir=runs_dir, out_dir=tmp_path / "sum_none_sha")
+
+
+def test_b5_na_literal_note_preserved_without_overwrite(tmp_path: Path) -> None:
+    """Human note containing literal 'N/A' or 'NA' must NOT be treated as empty NaN by pandas."""
+    scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+    if str(scripts_dir) not in sys.path:
+        sys.path.insert(0, str(scripts_dir))
+    import failure_gallery  # type: ignore[import-not-found]
+
+    csv_path = tmp_path / "manual_review_na.csv"
+    pd.DataFrame([{"idx": "#01", "image_id": "IMG_A", "grade_A_B_C_D": "", "reviewer_note": "N/A"}]).to_csv(
+        csv_path, index=False, encoding="utf-8"
+    )
+    orig_bytes = csv_path.read_bytes()
+
+    blank = pd.DataFrame([{"idx": "#01", "image_id": "IMG_X", "grade_A_B_C_D": "", "reviewer_note": ""}])
+    tpl = failure_gallery.save_manual_review_csv_preserving_grades(blank, csv_path, overwrite_manual_review=False)
+    assert tpl != csv_path and tpl.exists()
+    assert csv_path.read_bytes() == orig_bytes
+
+
+def test_b6_empty_cache_error_and_fallback_disk_sha_mismatch(
+    tmp_path: Path, small_ckpt_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Broken CUDA empty_cache() + replaced disk checkpoint during CAM fallback must still keep classification."""
+    # Copy ckpt to mutable path so we can simulate on-disk replacement
+    mutable_ckpt = tmp_path / "mutable.pt"
+    mutable_ckpt.write_bytes(small_ckpt_path.read_bytes())
+    base_bundle = load_bundle(mutable_ckpt, device="cpu")
+
+    class _BrokenStateDictModel(nn.Module):
+        def __init__(self, inner: nn.Module) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def state_dict(self, *args, **kwargs):  # type: ignore[override]
+            raise RuntimeError("CUDA device-side assert when reading state_dict")
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return self.inner(x)
+
+    fake_gpu_bundle = ModelBundle(
+        model=_BrokenStateDictModel(base_bundle.model),
+        meta=base_bundle.meta,
+        device=torch.device("cuda"),
+        gradcam_layer=base_bundle.gradcam_layer,
+        ckpt_path=mutable_ckpt,
+        ckpt_sha256=base_bundle.ckpt_sha256,
+    )
+
+    # Simulate file replaced on disk before fallback reload
+    mutable_ckpt.write_bytes(mutable_ckpt.read_bytes() + b"tampered")
+
+    orig_to = torch.Tensor.to
+
+    def _safe_to(self: torch.Tensor, *args, **kwargs):
+        if args and isinstance(args[0], torch.device) and args[0].type == "cuda":
+            return self
+        return orig_to(self, *args, **kwargs)
+
+    monkeypatch.setattr(torch.Tensor, "to", _safe_to)
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: (_ for _ in ()).throw(RuntimeError("CUDA context broken")))
+    monkeypatch.setattr(
+        "pneumo.explain.gradcam.compute_gradcam_for_bundle",
+        lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("CUDA out of memory in CAM")),
+    )
+
+    # Even with broken empty_cache + broken state_dict + replaced disk file, classification result MUST survive!
+    res = predict(_make_grad_image(88), fake_gpu_bundle, with_cam=True)
+    assert res["pred_label"] in {"NORMAL", "PNEUMONIA"}
+    assert res["cam"] is None and res["overlay"] is None
+    assert any("保留分类结果" in w for w in res["warnings"])
+
+
 def test_p2_10_nan_threshold_or_logits_raises_and_cam_degrades(small_ckpt_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="non-finite"):
         decide(float("nan"), 0.5, {})

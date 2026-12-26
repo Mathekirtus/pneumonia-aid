@@ -238,4 +238,4 @@
 - 封存测试防重跑覆盖锁（`final_test_eval.py`）、Val 评估默认只读权重（`evaluate.py`）、人工复核防清空（`failure_gallery.py`）；
 - 独立 CPU 回退 `ModelBundle` 副本 + `RLock` 并发保护 + `torch.autograd.grad` 无参梯度 Grad-CAM + 概率/CAM 拆离缓存（修复滑块翻类热图错配）+ 4 位精确冻结阈值保真；
 - `ChestXrayDataset` / `predict_split` 强制三方 SHA1 校验 + 像素预算解压炸弹拦截 + 统一 EXIF/16 位/RGBA 显示图 + NaN/Inf 阻断 + HTML 转义 + 原子落盘与循环 YAML 检测；
-- 新增 `tests/test_backend_hardening.py`（18 项零数据回归测试），并在 PR #13 接受 Codex 二次复审后全数闭环 6 项阻塞项（B1–B6：强制重评指标隔离、冻结汇总保护与 Test 优先去重、空 SHA1 拒放行、官方 Exp-2 精确 filename 映射、人工评级/备注零覆写、CAM 二次回退不丢分类结果）；全量 `pytest -q` **`49 passed`**（6.15s），GPU/CPU 双模式无头 `AppTest` 7/7 全通过（CPU 热态总耗时降至 `84.0 ms`）。
+- 新增 `tests/test_backend_hardening.py`（21 项零数据回归测试），并在 PR #13 接受 Codex 二次/三次复审后全数闭环 6 项阻塞项（B1–B6）、`run_all_experiments.ps1` 汇总回归及全部边缘场景；全量 `pytest -q` **`52 passed`**，GPU/CPU 双模式无头 `AppTest` 7/7 全通过（CPU 热态总耗时降至 `84.0 ms`）。
