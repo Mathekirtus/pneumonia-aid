@@ -569,13 +569,20 @@ def test_b6_empty_cache_error_and_fallback_disk_sha_mismatch(
 
     monkeypatch.setattr(torch.Tensor, "to", _safe_to)
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda *a, **kw: None)
     monkeypatch.setattr(torch.cuda, "empty_cache", lambda: (_ for _ in ()).throw(RuntimeError("CUDA context broken")))
     monkeypatch.setattr(
         "pneumo.explain.gradcam.compute_gradcam_for_bundle",
         lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("CUDA out of memory in CAM")),
     )
 
-    # Even with broken empty_cache + broken state_dict + replaced disk file, classification result MUST survive!
+    # 1. Independently verify _build_cpu_fallback_bundle rejects tampered on-disk SHA256 (B6)
+    from pneumo.inference.api import _build_cpu_fallback_bundle
+
+    with pytest.raises(RuntimeError, match="checkpoint SHA256 changed on disk"):
+        _build_cpu_fallback_bundle(fake_gpu_bundle)
+
+    # 2. Even with broken empty_cache + broken state_dict + tampered disk file, classification MUST survive!
     res = predict(_make_grad_image(88), fake_gpu_bundle, with_cam=True)
     assert res["pred_label"] in {"NORMAL", "PNEUMONIA"}
     assert res["cam"] is None and res["overlay"] is None

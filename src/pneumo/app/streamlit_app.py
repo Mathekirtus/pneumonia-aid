@@ -301,10 +301,17 @@ def render_screening_tab(
     m2.metric("判定阈值", f"{decision['threshold']:.4f}")
     m3.metric("肺野聚焦度 (ROI)", roi_disp, help="中央肺野参考框内 Grad-CAM 能量占比，越高说明越聚焦肺野而非边框/文字。")
     is_full_cache_hit = fwd_cache_hit and (not show_cam or cam_cache_hit)
+    is_cam_only = fwd_cache_hit and show_cam and (not cam_cache_hit)
+    if is_full_cache_hit:
+        latency_disp = "0 ms (缓存)"
+    elif is_cam_only:
+        latency_disp = f"{gradcam_ms:.1f} ms (仅 CAM)"
+    else:
+        latency_disp = f"{total_ms:.1f} ms"
     m4.metric(
-        "单图总耗时",
-        "0 ms (缓存)" if is_full_cache_hit else f"{total_ms:.1f} ms",
-        help=f"该图首次前向+Grad-CAM 计算耗时 {total_ms:.1f} ms；拖动阈值或透明度滑块命中缓存时为 0 ms 零重算。",
+        "本次计算耗时",
+        latency_disp,
+        help=f"该图首次前向+Grad-CAM 合计 {total_ms:.1f} ms；前向缓存命中仅新算目标类热图时仅计 CAM 耗时；全缓存命中时为 0 ms。",
     )
 
     st.write("")

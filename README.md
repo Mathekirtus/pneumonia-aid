@@ -76,13 +76,13 @@ pytest -q                                          # 52 项全量门禁（或加
 # 3. 批量运行全部 14 次受控训练（RTX 5070 Laptop 约 47 分钟）
 pwsh scripts/run_all_experiments.ps1
 
-# 4. 封存测试集评估、全套图表、失败画廊与 8 张脱敏样例
+# 4. 封存测试集复核、全套图表、失败画廊与 8 张脱敏样例
 # 注：仓库已含冻结审计 outputs/summary/test_eval_audit.json，默认拒跑防覆盖；
-# 若需在复现目录独立复核 Test 指标，请加 --force（结果隔离输出至 outputs/summary_rerun_<时间戳>_<id>/，绝不覆盖 v1.0）
+# 传 --force 仅把独立复核结果隔离写入 outputs/summary_rerun_<时间戳>_<id>/，不改动冻结 outputs/summary/ 与 release_weights/
 python scripts/final_test_eval.py --all-runs --force
-python scripts/make_figures.py --summary outputs/summary_rerun_<时间戳>_<id> --out-dir outputs/figures_rerun
+python scripts/make_figures.py --summary outputs/summary   # 基于冻结汇总与 manifest 重绘全部 12 张图
 python scripts/export_demo_samples.py
-python scripts/failure_gallery.py
+python scripts/failure_gallery.py                        # 自动保留已完成的人工复核评级 CSV
 ```
 
 ---
