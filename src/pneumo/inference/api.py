@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import threading
 from dataclasses import dataclass, field
@@ -47,12 +48,22 @@ class ModelBundle:
 
 
 def _build_cpu_fallback_bundle(bundle: ModelBundle) -> ModelBundle:
-    """Create an isolated CPU ModelBundle copy without mutating the shared cached GPU bundle (P1-01)."""
+    """Create an isolated CPU ModelBundle copy without mutating the shared cached GPU bundle (P1-01/B6).
+
+    Falls back to reloading from `bundle.ckpt_path` on CPU if the GPU CUDA context is broken.
+    """
     model_name = str(bundle.meta["model_name"])
     arch_kwargs = dict(bundle.meta["arch_kwargs"])
     cpu_dev = torch.device("cpu")
     cpu_model = build_model(model_name, **arch_kwargs)
-    cpu_state = {k: v.detach().cpu() for k, v in bundle.model.state_dict().items()}
+    try:
+        cpu_state = {k: v.detach().cpu() for k, v in bundle.model.state_dict().items()}
+    except RuntimeError:
+        if bundle.ckpt_path is not None and bundle.ckpt_path.exists():
+            ckpt = torch.load(bundle.ckpt_path, map_location=cpu_dev, weights_only=True)
+            cpu_state = ckpt["state_dict"]
+        else:
+            raise
     cpu_model.load_state_dict(cpu_state)
     cpu_model.to(cpu_dev).eval()
     return ModelBundle(
@@ -66,7 +77,7 @@ def _build_cpu_fallback_bundle(bundle: ModelBundle) -> ModelBundle:
 
 
 def load_bundle(ckpt_path: str | Path, device: str = "auto") -> ModelBundle:
-    """Load a weights_only=True checkpoint into an eval-mode ModelBundle with lock & SHA256."""
+    """Load a weights_only=True checkpoint from a single atomic file read (no SHA256/load TOCTOU)."""
     path = Path(ckpt_path)
     if not path.exists():
         raise FileNotFoundError(f"Model checkpoint not found: {path}")
@@ -76,8 +87,9 @@ def load_bundle(ckpt_path: str | Path, device: str = "auto") -> ModelBundle:
     else:
         dev = torch.device(device)
 
-    ckpt_sha256 = _sha256_of_file(path)
-    ckpt = torch.load(path, map_location=dev, weights_only=True)
+    raw_bytes = path.read_bytes()
+    ckpt_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    ckpt = torch.load(io.BytesIO(raw_bytes), map_location=dev, weights_only=True)
     model_name = str(ckpt["model_name"])
     arch_kwargs = dict(ckpt["arch_kwargs"])
     model = build_model(model_name, **arch_kwargs)
@@ -207,20 +219,26 @@ def compute_cam(
             gradcam_ms = t_cam.elapsed_ms
         except RuntimeError as exc:
             if bundle.device.type == "cuda" and _is_recoverable_cuda_error(exc):
-                warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已使用独立 CPU 副本降级完成。")
+                warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已尝试使用独立 CPU 副本降级完成。")
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
-                active_bundle = _build_cpu_fallback_bundle(bundle)
-                cpu_batch = tensor.unsqueeze(0).to(active_bundle.device)
-                with Timer(cuda_sync=False) as t_cam:
-                    cam, overlay, cam_roi = compute_gradcam_for_bundle(
-                        bundle=active_bundle,
-                        batch=cpu_batch,
-                        orig_rgb=orig_rgb,
-                        explicit_class_idx=int(class_idx),
-                        alpha=alpha,
+                try:
+                    active_bundle = _build_cpu_fallback_bundle(bundle)
+                    cpu_batch = tensor.unsqueeze(0).to(active_bundle.device)
+                    with Timer(cuda_sync=False) as t_cam:
+                        cam, overlay, cam_roi = compute_gradcam_for_bundle(
+                            bundle=active_bundle,
+                            batch=cpu_batch,
+                            orig_rgb=orig_rgb,
+                            explicit_class_idx=int(class_idx),
+                            alpha=alpha,
+                        )
+                    gradcam_ms = t_cam.elapsed_ms
+                except Exception as fb_exc:
+                    cam, overlay, cam_roi = None, None, None
+                    warnings_list.append(
+                        f"Grad-CAM CPU 降级计算亦失败，已降级仅显示原图（{type(fb_exc).__name__}）。"
                     )
-                gradcam_ms = t_cam.elapsed_ms
             else:
                 warnings_list.append(f"Grad-CAM 计算失败，已降级仅显示原图（{type(exc).__name__}）。")
         except Exception as exc:
@@ -299,23 +317,29 @@ def predict(
             gradcam_ms = 0.0
         except RuntimeError as exc:
             if active_bundle.device.type == "cuda" and _is_recoverable_cuda_error(exc):
-                warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已使用独立 CPU 副本降级完成。")
+                warnings_list.append("GPU 计算 Grad-CAM 发生显存/设备异常，已尝试使用独立 CPU 副本降级完成。")
                 if torch.cuda.is_available():
                     torch.cuda.empty_cache()
-                cpu_bundle = _build_cpu_fallback_bundle(active_bundle)
-                cpu_batch = tensor.unsqueeze(0).to(cpu_bundle.device)
-                from pneumo.explain.gradcam import compute_gradcam_for_bundle
+                try:
+                    cpu_bundle = _build_cpu_fallback_bundle(active_bundle)
+                    cpu_batch = tensor.unsqueeze(0).to(cpu_bundle.device)
+                    from pneumo.explain.gradcam import compute_gradcam_for_bundle
 
-                with Timer(cuda_sync=False) as t_cam:
-                    cam, overlay, cam_roi_ratio = compute_gradcam_for_bundle(
-                        bundle=cpu_bundle,
-                        batch=cpu_batch,
-                        orig_rgb=orig_rgb,
-                        cam_target=cam_target,
-                        pred_idx=1 if decision["pred_label"] == "PNEUMONIA" else 0,
+                    with Timer(cuda_sync=False) as t_cam:
+                        cam, overlay, cam_roi_ratio = compute_gradcam_for_bundle(
+                            bundle=cpu_bundle,
+                            batch=cpu_batch,
+                            orig_rgb=orig_rgb,
+                            cam_target=cam_target,
+                            pred_idx=1 if decision["pred_label"] == "PNEUMONIA" else 0,
+                        )
+                    gradcam_ms = t_cam.elapsed_ms
+                    active_bundle = cpu_bundle
+                except Exception as fb_exc:
+                    cam, overlay, cam_roi_ratio = None, None, None
+                    warnings_list.append(
+                        f"Grad-CAM CPU 降级计算亦失败，已保留分类结果（{type(fb_exc).__name__}）。"
                     )
-                gradcam_ms = t_cam.elapsed_ms
-                active_bundle = cpu_bundle
             else:
                 warnings_list.append(f"Grad-CAM 计算失败，已降级为仅输出分类结果（{type(exc).__name__}）。")
         except Exception as exc:

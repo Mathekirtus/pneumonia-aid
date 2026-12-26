@@ -75,11 +75,21 @@ def render_prob_bar_chart(prob_norm: float, prob_pneu: float, threshold: float) 
 
 
 def infer_exp_id(label: str, meta: dict[str, Any]) -> str:
-    """Map selected model label / meta to canonical exp_id ('exp1'..'exp4') for synchronized charts."""
-    low = f"{label} {meta.get('exp_id', '')}".lower()
+    """Map selected model label / meta to canonical exp_id ('exp1'..'exp4') accurately (B4)."""
+    train_cfg = meta.get("train_config")
+    cfg_exp = train_cfg.get("exp_id") if isinstance(train_cfg, dict) else None
+    meta_exp = meta.get("exp_id") or cfg_exp
+    if meta_exp:
+        norm_meta = str(meta_exp).lower().replace("-", "").replace("_", "")
+        for eid in ("exp4", "exp3", "exp2", "exp1"):
+            if eid in norm_meta:
+                return eid
+
+    norm_label = str(label).lower().replace("-", "").replace("_", "")
     for eid in ("exp4", "exp3", "exp2", "exp1"):
-        if eid in low:
+        if eid in norm_label:
             return eid
+
     mname = str(meta.get("model_name", "")).lower()
     if "mobilenet" in mname:
         return "exp4"

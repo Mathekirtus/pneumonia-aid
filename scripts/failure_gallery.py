@@ -66,11 +66,11 @@ def save_manual_review_csv_preserving_grades(
     csv_path: Path,
     overwrite_manual_review: bool = False,
 ) -> Path:
-    """Never wipe completed human grades/notes in manual_review_20.csv on re-run (P2-09).
+    """Never overwrite or drop ANY human-authored grades or notes in manual_review_20.csv (P2-09/B5).
 
-    If `csv_path` already exists with any non-empty `grade_A_B_C_D` and `overwrite_manual_review=False`,
-    merge preserved human grades/notes by `image_id` into `rev_df` (and also save a fresh blank template
-    to `manual_review_20_template.csv`).
+    If `csv_path` already exists with ANY non-empty `grade_A_B_C_D` OR `reviewer_note` and
+    `overwrite_manual_review=False`, leave `csv_path` 100% untouched on disk and write the new
+    blank sheet strictly to `manual_review_20_template.csv`.
     """
     if csv_path.exists() and not overwrite_manual_review:
         existing = pd.read_csv(csv_path, dtype={"grade_A_B_C_D": str, "reviewer_note": str})
@@ -78,21 +78,13 @@ def save_manual_review_csv_preserving_grades(
             "grade_A_B_C_D" in existing.columns
             and existing["grade_A_B_C_D"].fillna("").str.strip().ne("").any()
         )
-        if has_grades:
+        has_notes = (
+            "reviewer_note" in existing.columns
+            and existing["reviewer_note"].fillna("").str.strip().ne("").any()
+        )
+        if has_grades or has_notes:
             tpl_path = csv_path.with_name(f"{csv_path.stem}_template.csv")
             rev_df.to_csv(tpl_path, index=False, encoding="utf-8", lineterminator="\n")
-
-            grade_map = {
-                str(r["image_id"]): (
-                    "" if pd.isna(r.get("grade_A_B_C_D")) else str(r.get("grade_A_B_C_D")).strip(),
-                    "" if pd.isna(r.get("reviewer_note")) else str(r.get("reviewer_note")).strip(),
-                )
-                for _, r in existing.iterrows()
-            }
-            merged = rev_df.copy()
-            merged["grade_A_B_C_D"] = merged["image_id"].map(lambda iid: grade_map.get(str(iid), ("", ""))[0])
-            merged["reviewer_note"] = merged["image_id"].map(lambda iid: grade_map.get(str(iid), ("", ""))[1])
-            merged.to_csv(csv_path, index=False, encoding="utf-8", lineterminator="\n")
             return tpl_path
 
     rev_df.to_csv(csv_path, index=False, encoding="utf-8", lineterminator="\n")

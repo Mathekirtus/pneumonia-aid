@@ -116,7 +116,18 @@ def _put_bounded(cache: dict[Any, Any], key: Any, value: Any, limit: int = MAX_S
     cache[key] = value
 
 
-def run_cached_forward(img_bytes: bytes, bundle: ModelBundle) -> dict[str, Any]:
+def match_release_manifest_entry(
+    ckpt_filename: str,
+    release_manifest: dict[str, Any],
+) -> tuple[str | None, dict[str, Any]]:
+    """Match a Release checkpoint strictly by exact filename in manifest (never fallback-guess, B4)."""
+    for exp_key, entry in release_manifest.items():
+        if isinstance(entry, dict) and str(entry.get("filename", "")) == ckpt_filename:
+            return str(exp_key), entry
+    return None, {}
+
+
+def run_cached_forward(img_bytes: bytes, bundle: ModelBundle) -> tuple[dict[str, Any], bool]:
     """Cache pure forward probabilities + standardized display_rgb by (img_sha1, ckpt_sha256) (P1-03/P2-08)."""
     img_sha1 = sha1_of_bytes(img_bytes)
     ckpt_id = bundle.ckpt_sha256 or str(bundle.ckpt_path or bundle.meta.get("model_name", ""))
@@ -124,28 +135,24 @@ def run_cached_forward(img_bytes: bytes, bundle: ModelBundle) -> dict[str, Any]:
     if "pred_cache" not in st.session_state:
         st.session_state["pred_cache"] = {}
     cache = st.session_state["pred_cache"]
-    if cache_key not in cache:
+    cache_hit = cache_key in cache
+    if not cache_hit:
         res = predict(img_bytes, bundle, threshold=None, with_cam=False)
         _put_bounded(cache, cache_key, res)
-    return cache[cache_key]
+    return cache[cache_key], cache_hit
 
 
-def run_cached_cam(img_bytes: bytes, bundle: ModelBundle, class_idx: int) -> dict[str, Any]:
-    """Cache [224,224] Grad-CAM separately by (img_sha1, ckpt_sha256, target_class_idx) (P1-03).
-
-    - Threshold changes within the same predicted class do ZERO GPU work.
-    - Threshold flips that change pred_label under `cam_target='pred'` immediately switch to the true class CAM.
-    - Alpha slider changes only re-blend cached 224x224 CAM on CPU (never stores full-res overlay).
-    """
+def run_cached_cam(img_bytes: bytes, bundle: ModelBundle, class_idx: int) -> tuple[dict[str, Any], bool]:
+    """Cache [224,224] Grad-CAM separately by (img_sha1, ckpt_sha256, target_class_idx) (P1-03)."""
     img_sha1 = sha1_of_bytes(img_bytes)
     ckpt_id = bundle.ckpt_sha256 or str(bundle.ckpt_path or bundle.meta.get("model_name", ""))
     cache_key = (img_sha1, ckpt_id, int(class_idx))
     if "cam_cache" not in st.session_state:
         st.session_state["cam_cache"] = {}
     cache = st.session_state["cam_cache"]
-    if cache_key not in cache:
+    cache_hit = cache_key in cache
+    if not cache_hit:
         raw_cam_res = compute_cam(img_bytes, bundle, class_idx=int(class_idx), alpha=0.4)
-        # Drop full-res overlay from session cache to keep memory footprint tiny (P1-07)
         compact = {
             "class_idx": raw_cam_res["class_idx"],
             "cam": raw_cam_res["cam"],
@@ -155,7 +162,7 @@ def run_cached_cam(img_bytes: bytes, bundle: ModelBundle, class_idx: int) -> dic
             "warnings": raw_cam_res["warnings"],
         }
         _put_bounded(cache, cache_key, compact)
-    return cache[cache_key]
+    return cache[cache_key], cache_hit
 
 
 def render_screening_tab(
@@ -219,7 +226,7 @@ def render_screening_tab(
             img_name = uploaded.name
 
     try:
-        base_res = run_cached_forward(img_bytes, bundle)
+        base_res, fwd_cache_hit = run_cached_forward(img_bytes, bundle)
     except InvalidImageError as exc:
         st.error(f"输入校验未通过：{exc}")
         return
@@ -240,9 +247,10 @@ def render_screening_tab(
     # Compute/fetch Grad-CAM strictly for the resolved target class AFTER threshold decision (P1-03)
     resolved_cam_class = 1 if cam_target == "pneumonia" else (1 if decision["pred_label"] == "PNEUMONIA" else 0)
     cam_res: dict[str, Any] | None = None
+    cam_cache_hit = False
     if show_cam:
         try:
-            cam_res = run_cached_cam(img_bytes, bundle, class_idx=resolved_cam_class)
+            cam_res, cam_cache_hit = run_cached_cam(img_bytes, bundle, class_idx=resolved_cam_class)
         except Exception as exc:
             st.warning(f"Grad-CAM 热力图生成失败，已降级仅显示分类结果：{type(exc).__name__}")
 
@@ -348,12 +356,17 @@ def render_screening_tab(
 
     with c_detail:
         active_dev = cam_res["device"] if (cam_res is not None and cam_res.get("device") == "cpu") else base_res["device"]
+        cache_tag = (
+            "缓存命中（零重算）"
+            if (fwd_cache_hit and (not show_cam or cam_cache_hit))
+            else ("前向缓存命中 · CAM 新算" if fwd_cache_hit else "首次计算")
+        )
         render_info_card(
-            "推理耗时拆分（当前请求）",
+            f"推理耗时拆分（{cache_tag}）",
             f"预处理 <code>{lat['preprocess']:.1f} ms</code> · "
             f"模型前向 <code>{lat['inference']:.1f} ms</code> · "
             f"Grad-CAM <code>{gradcam_ms:.1f} ms</code><br/>"
-            f"总耗时 <strong><code>{total_ms:.1f} ms</code></strong> · 运行设备 <code>{html.escape(str(active_dev).upper())}</code>",
+            f"首次总耗时 <strong><code>{total_ms:.1f} ms</code></strong> · 运行设备 <code>{html.escape(str(active_dev).upper())}</code>",
             accent="sky",
         )
         if show_cam:
@@ -405,12 +418,19 @@ def main() -> None:
         active_exp_id = infer_exp_id(selected_label, meta)
 
         best_val = meta.get("best_val", {})
-        rel_info = release_manifest.get(active_exp_id, {})
+        rel_exp_key, rel_info = (
+            match_release_manifest_entry(ckpt_path.name, release_manifest)
+            if selected_label.startswith("[Release")
+            else (None, {})
+        )
+        if rel_exp_key is not None:
+            active_exp_id = rel_exp_key
+
         sha_mismatch = False
         test_auc_val: float | None = None
         if selected_label.startswith("[Release") and rel_info:
-            expected_sha = str(rel_info.get("sha256", "")).strip()
-            if expected_sha and bundle.ckpt_sha256 and bundle.ckpt_sha256 != expected_sha:
+            expected_sha = str(rel_info.get("sha256") or "").strip()
+            if not expected_sha or not bundle.ckpt_sha256 or bundle.ckpt_sha256 != expected_sha:
                 sha_mismatch = True
             elif "test_roc_auc" in rel_info:
                 test_auc_val = float(rel_info["test_roc_auc"])

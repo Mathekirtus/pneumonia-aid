@@ -276,6 +276,7 @@ def test_p2_09_manual_review_csv_preserves_existing_human_grades(tmp_path: Path)
         sys.path.insert(0, str(scripts_dir))
     import failure_gallery  # type: ignore[import-not-found]
 
+    # Case 1: Grades filled + completely different new sample set -> original CSV must stay byte-identical (B5)
     csv_path = tmp_path / "manual_review_20.csv"
     existing = pd.DataFrame(
         [
@@ -284,21 +285,209 @@ def test_p2_09_manual_review_csv_preserves_existing_human_grades(tmp_path: Path)
         ]
     )
     existing.to_csv(csv_path, index=False, encoding="utf-8")
+    orig_bytes = csv_path.read_bytes()
 
-    fresh_blank = pd.DataFrame(
+    different_sample_set = pd.DataFrame(
         [
-            {"idx": "#01", "image_id": "IMG_A", "grade_A_B_C_D": "", "reviewer_note": ""},
-            {"idx": "#02", "image_id": "IMG_B", "grade_A_B_C_D": "", "reviewer_note": ""},
+            {"idx": "#01", "image_id": "IMG_X", "grade_A_B_C_D": "", "reviewer_note": ""},
+            {"idx": "#02", "image_id": "IMG_Y", "grade_A_B_C_D": "", "reviewer_note": ""},
         ]
     )
     tpl_path = failure_gallery.save_manual_review_csv_preserving_grades(
-        fresh_blank, csv_path, overwrite_manual_review=False
+        different_sample_set, csv_path, overwrite_manual_review=False
     )
     assert tpl_path.name == "manual_review_20_template.csv" and tpl_path.exists()
+    assert csv_path.read_bytes() == orig_bytes
 
-    reloaded = pd.read_csv(csv_path)
-    assert reloaded["grade_A_B_C_D"].tolist() == ["A", "C"]
-    assert reloaded["reviewer_note"].tolist() == ["聚焦左上肺野", "四角黑边伪影"]
+    # Case 2: Only reviewer_note filled (grades still blank) -> original CSV must STILL be preserved (B5)
+    notes_only_path = tmp_path / "manual_review_notes.csv"
+    pd.DataFrame(
+        [{"idx": "#01", "image_id": "IMG_A", "grade_A_B_C_D": "", "reviewer_note": "待复查纵隔边界"}]
+    ).to_csv(notes_only_path, index=False, encoding="utf-8")
+    notes_bytes = notes_only_path.read_bytes()
+    tpl2 = failure_gallery.save_manual_review_csv_preserving_grades(
+        different_sample_set, notes_only_path, overwrite_manual_review=False
+    )
+    assert tpl2 != notes_only_path and tpl2.exists()
+    assert notes_only_path.read_bytes() == notes_bytes
+
+
+def test_b1_b2_summarize_isolates_rerun_and_protects_frozen_summary(tmp_path: Path, small_ckpt_path: Path) -> None:
+    import json
+    from pneumo.evaluation.summarize import summarize_runs
+
+    runs_dir = tmp_path / "runs"
+    r1 = runs_dir / "exp1_simple_cnn_s42_20261218-010000"
+    r2 = runs_dir / "exp1_simple_cnn_s42_20261219-010000"
+    r1.mkdir(parents=True)
+    r2.mkdir(parents=True)
+
+    ckpt = torch.load(small_ckpt_path, map_location="cpu", weights_only=True)
+    ckpt["train_config"]["exp_id"] = "exp1"
+    ckpt["train_config"]["loss"] = {"class_weight": None}
+    ckpt["train_config"]["augment"] = False
+    ckpt["seed"] = 42
+    ckpt["split_file_sha1"] = "sha1_fixed_xyz"
+    torch.save(ckpt, r1 / "best.pt")
+    torch.save(ckpt, r2 / "best.pt")
+
+    hist = pd.DataFrame([{"epoch": 1, "epoch_time_s": 10.0}])
+    hist.to_csv(r1 / "history.csv", index=False)
+    hist.to_csv(r2 / "history.csv", index=False)
+
+    def _mk_test(auc: float) -> dict:
+        m = {
+            "accuracy": 0.9, "precision": 0.9, "recall": 0.9, "specificity": 0.9,
+            "f1": 0.9, "roc_auc": auc, "pr_auc": 0.95, "tn": 10, "fp": 1, "fn": 1, "tp": 10,
+        }
+        return {"at_balanced": m, "at_high_sensitivity": m}
+
+    # r1 has Test metrics (0.9100), newer r2 is Val-only -> dedup MUST keep r1! (B2)
+    (r1 / "metrics_test.json").write_text(json.dumps(_mk_test(0.9100)), encoding="utf-8")
+
+    # 1. Frozen summary directory with test_eval_audit.json must be protected by default (B2)
+    frozen_dir = tmp_path / "summary_frozen"
+    frozen_dir.mkdir()
+    (frozen_dir / "test_eval_audit.json").write_text('{"executed_at": "2026-12-19"}', encoding="utf-8")
+    with pytest.raises(RuntimeError, match="Refusing to overwrite frozen Test summary"):
+        summarize_runs(runs_dir=runs_dir, out_dir=frozen_dir)
+
+    # 2. Normal summary in new dir keeps Test-evaluated r1 over Val-only r2 (B2)
+    out_dev = tmp_path / "summary_dev"
+    df_dev, _ = summarize_runs(runs_dir=runs_dir, out_dir=out_dev)
+    assert len(df_dev) == 1
+    assert df_dev.iloc[0]["run_id"] == r1.name
+    assert math.isclose(float(df_dev.iloc[0]["test_roc_auc"]), 0.9100, abs_tol=1e-6)
+
+    # 3. Forced rerun with isolated test_metrics_dir reads NEW 0.9876, NEVER stale 0.9100 (B1)
+    rerun_dir = tmp_path / "summary_rerun"
+    rerun_dir.mkdir()
+    (rerun_dir / f"{r1.name}_metrics_test.json").write_text(json.dumps(_mk_test(0.9876)), encoding="utf-8")
+    df_re, _ = summarize_runs(runs_dir=runs_dir, out_dir=rerun_dir, test_metrics_dir=rerun_dir)
+    assert math.isclose(float(df_re.iloc[0]["test_roc_auc"]), 0.9876, abs_tol=1e-6)
+
+
+def test_b3_empty_split_sha1_rejected_in_eval_and_summarize(tmp_path: Path, small_ckpt_path: Path) -> None:
+    from pneumo.evaluation.summarize import summarize_runs
+
+    splits_csv = tmp_path / "splits.csv"
+    pd.DataFrame(
+        [
+            {"image_id": "IMG_1", "patient_key": "P:1", "subtype": "normal", "label_idx": 0, "split": "val"},
+            {"image_id": "IMG_2", "patient_key": "P:2", "subtype": "bacteria", "label_idx": 1, "split": "val"},
+        ]
+    ).to_csv(splits_csv, index=False)
+    real_sha1 = sha1_of_file(splits_csv)
+
+    cache_path = tmp_path / "cache.npz"
+    np.savez(
+        cache_path,
+        images=np.zeros((2, 256, 256), dtype=np.uint8),
+        image_ids=np.array(["IMG_1", "IMG_2"], dtype=str),
+        splits_sha1=np.array(real_sha1),
+    )
+    cache = ChestXrayCache(cache_path)
+
+    # Missing / blank split_file_sha1 must raise in predict_split (B3)
+    ckpt = torch.load(small_ckpt_path, map_location="cpu", weights_only=True)
+    ckpt["train_config"]["data"]["splits"] = str(splits_csv)
+    ckpt["train_config"]["exp_id"] = "exp1"
+    ckpt["train_config"]["loss"] = {"class_weight": None}
+    ckpt["split_file_sha1"] = "   "
+    bad_ckpt = tmp_path / "empty_sha1.pt"
+    torch.save(ckpt, bad_ckpt)
+
+    with pytest.raises(ValueError, match="missing required `split_file_sha1`"):
+        predict_split(bad_ckpt, split="val", device="cpu", cache=cache)
+
+    # Empty split_file_sha1 must also be rejected in summarize_runs (B3)
+    runs_dir = tmp_path / "runs_bad"
+    rdir = runs_dir / "exp1_simple_cnn_s42_20261226-000000"
+    rdir.mkdir(parents=True)
+    torch.save(ckpt, rdir / "best.pt")
+    pd.DataFrame([{"epoch": 1, "epoch_time_s": 5.0}]).to_csv(rdir / "history.csv", index=False)
+    with pytest.raises(ValueError, match="Missing/empty split_sha1"):
+        summarize_runs(runs_dir=runs_dir, out_dir=tmp_path / "sum_bad")
+
+
+def test_b4_official_four_release_weights_map_accurately() -> None:
+    from pneumo.app.streamlit_app import match_release_manifest_entry
+    from pneumo.app.ui_components import infer_exp_id
+
+    manifest = {
+        "exp1": {"filename": "exp1_simple_cnn.pt", "sha256": "aaa"},
+        "exp2": {"filename": "exp2_cnn_aug_wce.pt", "sha256": "bbb"},
+        "exp3": {"filename": "exp3_resnet18.pt", "sha256": "ccc"},
+        "exp4": {"filename": "exp4_mobilenet_v2.pt", "sha256": "ddd"},
+    }
+    cases = [
+        ("[Release] Exp-1 SimpleCNN (基线)", "exp1_simple_cnn.pt", "simple_cnn", "exp1"),
+        ("[Release] Exp-2 SimpleCNN (增强+加权)", "exp2_cnn_aug_wce.pt", "simple_cnn", "exp2"),
+        ("[Release] Exp-3 ResNet18", "exp3_resnet18.pt", "resnet18", "exp3"),
+        ("[Release·推荐] Exp-4 MobileNetV2", "exp4_mobilenet_v2.pt", "mobilenet_v2", "exp4"),
+    ]
+    for label, fname, arch, expected_eid in cases:
+        # Both label-based infer_exp_id and filename-based manifest lookup must return exact exp_id (especially Exp-2!)
+        assert infer_exp_id(label, {"model_name": arch}) == expected_eid
+        assert infer_exp_id("[Run] arbitrary", {"model_name": arch, "train_config": {"exp_id": expected_eid}}) == expected_eid
+        matched_eid, entry = match_release_manifest_entry(fname, manifest)
+        assert matched_eid == expected_eid and entry["filename"] == fname
+
+
+def test_b6_cam_double_failure_preserves_valid_classification(
+    small_ckpt_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When GPU CAM raises CUDA OOM and CPU fallback CAM also fails, predict() MUST still return classification."""
+    base_bundle = load_bundle(small_ckpt_path, device="cpu")
+    fake_gpu_bundle = ModelBundle(
+        model=base_bundle.model,
+        meta=base_bundle.meta,
+        device=torch.device("cuda"),
+        gradcam_layer=base_bundle.gradcam_layer,
+        ckpt_path=base_bundle.ckpt_path,
+        ckpt_sha256=base_bundle.ckpt_sha256,
+    )
+
+    orig_to = torch.Tensor.to
+
+    def _safe_to(self: torch.Tensor, *args, **kwargs):
+        if args and isinstance(args[0], torch.device) and args[0].type == "cuda":
+            return self
+        return orig_to(self, *args, **kwargs)
+
+    call_count = {"n": 0}
+
+    def _always_fail_cam(*args, **kwargs):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            raise RuntimeError("CUDA out of memory in Grad-CAM")
+        raise RuntimeError("CPU fallback CAM also failed")
+
+    monkeypatch.setattr(torch.Tensor, "to", _safe_to)
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
+    monkeypatch.setattr("pneumo.explain.gradcam.compute_gradcam_for_bundle", _always_fail_cam)
+
+    res = predict(_make_grad_image(77), fake_gpu_bundle, with_cam=True)
+    assert res["pred_label"] in {"NORMAL", "PNEUMONIA"}
+    assert 0.0 <= res["prob_pneumonia"] <= 1.0
+    assert res["cam"] is None and res["overlay"] is None
+    assert call_count["n"] == 2
+    assert any("保留分类结果" in w for w in res["warnings"])
+
+
+def test_p2_02_evaluate_val_run_fails_fast_before_overwriting_val_files(tmp_path: Path, small_ckpt_path: Path) -> None:
+    from pneumo.evaluation.evaluate import evaluate_val_run
+
+    rdir = tmp_path / "run_done"
+    rdir.mkdir()
+    (rdir / "best.pt").write_bytes(small_ckpt_path.read_bytes())
+    (rdir / "metrics_test.json").write_text('{"done": true}', encoding="utf-8")
+    sentinel = '{"sentinel": "do-not-overwrite"}'
+    (rdir / "metrics_val.json").write_text(sentinel, encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="already Test-evaluated"):
+        evaluate_val_run(rdir, update_checkpoint=True)
+    assert (rdir / "metrics_val.json").read_text(encoding="utf-8") == sentinel
 
 
 def test_p2_10_nan_threshold_or_logits_raises_and_cam_degrades(small_ckpt_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

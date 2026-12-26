@@ -11,7 +11,7 @@
   - 前端拆离概率缓存 `(img_sha1, ckpt_sha256)` 与 CAM 缓存 `(img_sha1, ckpt_sha256, target_class_idx)`，修复滑块翻转预测类别后仍展示旧类别热图的缺陷；恢复 4 位精确冻结阈值与 `constraint_met` 提示；
   - 统一 EXIF/16 位/RGBA 显示图管线、像素头预算拦截解压炸弹（≤ 40 MP / 8192px）与非有限数值阻断、文件版本感知权重缓存 + Release SHA256 校验、上传文件名 HTML 转义。
 - **数据/训练/工程卫生加固（P1-05 / P2-06/07 / P3-01..04）**：`ChestXrayDataset` 与 `predict_split` 无条件强制 cache/split/checkpoint 三方 SHA1 校验；精确加权 CrossEntropy 轮次损失累计；早停忽略 NaN/Inf；`_base_` 循环继承检测与 `TORCH_HOME` 生效；`.npz`/`.pt`/`history.csv` 原子写盘；`latency.py` 恢复 CPU 线程数；`pyproject.toml` 升级至 `1.0.1` 并补齐核心依赖。
-- **验证门禁升级**：新增 `tests/test_backend_hardening.py`（13 项零数据回归测试），全量 `pytest -q` 升至 **`44 passed`**，GPU/CPU 双模式无头 `AppTest` 6/6 全通过。
+- **验证门禁升级**：新增 `tests/test_backend_hardening.py`（18 项零数据回归测试，完整覆盖 B1–B6 复审闭环），全量 `pytest -q` 升至 **`49 passed`**，GPU/CPU 双模式无头 `AppTest` 7/7 全通过（含官方 4 个 Release 权重零误报切换）。
 
 ## [v1.0] - 2026-12-20 (`w4-docs-release` 合并至 `main`，关闭 Issue #6，正式发布)
 - **文档与交付封装定稿**：升级正式版 `README.md`（零数据体验指南 + 14 次 Test 汇总 + SHA256 表）、新增 Mitchell et al. 标准模型卡 `docs/model_card.md` 与 4 分 15 秒演示视频分镜脚本 `docs/video_script.md`；对齐 `ui_components.py` 对 `split_stats.json` 的键名读取。

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -67,17 +68,22 @@ def build_cache(cfg_path: str | Path = "configs/data.yaml", force: bool = False)
         img_256, _ = load_and_standardize(img_file, cache_size=cache_size)
         images[idx] = np.asarray(img_256, dtype=np.uint8)
 
-    # Atomic write via same-directory temp file to prevent corrupt .npz on interruption (P3-04)
-    tmp_path = cache_path.with_name(f".{cache_path.stem}.tmp.npz")
-    with tmp_path.open("wb") as f_out:
-        np.savez(
-            f_out,
-            images=images,
-            image_ids=image_ids,
-            splits_sha1=np.array(actual_sha1),
-            cache_size=np.array(cache_size, dtype=np.int32),
-        )
-    os.replace(tmp_path, cache_path)
+    # Multi-process-safe atomic write via unique temp file in same directory (P3-04)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{cache_path.stem}.", suffix=".tmp.npz", dir=str(cache_path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f_out:
+            np.savez(
+                f_out,
+                images=images,
+                image_ids=image_ids,
+                splits_sha1=np.array(actual_sha1),
+                cache_size=np.array(cache_size, dtype=np.int32),
+            )
+        os.replace(tmp_path, cache_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     elapsed = time.perf_counter() - t0
     size_mb = cache_path.stat().st_size / (1024**2)
     print(f"Saved cache: {cache_path} | shape={images.shape} | size={size_mb:.1f} MB | elapsed={elapsed:.1f}s")

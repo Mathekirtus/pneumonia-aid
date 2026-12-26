@@ -7,6 +7,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -112,10 +113,17 @@ def sha256_of_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[str, str]) -> dict[str, Any]:
+def export_representative_weights(
+    summary_df: pd.DataFrame,
+    freeze_info: dict[str, str],
+    out_summary_dir: Path | None = None,
+    rel_dir: Path | None = None,
+) -> dict[str, Any]:
     """Select 1 representative checkpoint per main exp_id strictly by highest Val ROC-AUC (zero Test peeking)."""
-    rel_dir = REPO_ROOT / "outputs" / "release_weights"
-    rel_dir.mkdir(parents=True, exist_ok=True)
+    target_rel_dir = rel_dir if rel_dir is not None else (REPO_ROOT / "outputs" / "release_weights")
+    target_rel_dir.mkdir(parents=True, exist_ok=True)
+    target_summary_dir = out_summary_dir if out_summary_dir is not None else (REPO_ROOT / "outputs" / "summary")
+    target_summary_dir.mkdir(parents=True, exist_ok=True)
 
     target_names = {
         "exp1": "exp1_simple_cnn.pt",
@@ -136,7 +144,7 @@ def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[st
             continue
         best_row = sub.sort_values(["val_roc_auc", "val_pr_auc", "seed"], ascending=[False, False, True]).iloc[0]
         src_ckpt = REPO_ROOT / "outputs" / "runs" / str(best_row["run_id"]) / "best.pt"
-        dst_ckpt = rel_dir / out_name
+        dst_ckpt = target_rel_dir / out_name
         shutil.copy2(src_ckpt, dst_ckpt)
 
         manifest["models"][exp_id] = {
@@ -150,7 +158,7 @@ def export_representative_weights(summary_df: pd.DataFrame, freeze_info: dict[st
             "sha256": sha256_of_file(dst_ckpt),
         }
 
-    out_json = REPO_ROOT / "outputs" / "summary" / "release_weights_manifest.json"
+    out_json = target_summary_dir / "release_weights_manifest.json"
     out_json.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     return manifest
 
@@ -177,9 +185,10 @@ def main() -> int:
     tz_cn = timezone(timedelta(hours=8))
     if audit_already_exists:
         ts_tag = datetime.now(tz_cn).strftime("%Y%m%d-%H%M%S")
-        summary_out_dir = REPO_ROOT / "outputs" / f"summary_rerun_{ts_tag}"
-        summary_out_dir.mkdir(parents=True, exist_ok=True)
-        print(f"Protected frozen outputs/summary: forced re-eval summary will be written to {summary_out_dir}")
+        (REPO_ROOT / "outputs").mkdir(parents=True, exist_ok=True)
+        # B2: Exclusively create a unique rerun directory (prevents same-second concurrent collision)
+        summary_out_dir = Path(tempfile.mkdtemp(prefix=f"summary_rerun_{ts_tag}_", dir=str(REPO_ROOT / "outputs")))
+        print(f"Protected frozen outputs/summary: forced re-eval outputs isolated in {summary_out_dir}")
     else:
         summary_out_dir = REPO_ROOT / "outputs" / "summary"
 
@@ -196,6 +205,13 @@ def main() -> int:
         pred_df, ckpt = predict_split(ckpt_path, split="test", device="auto", cache=cache)
         if not audit_already_exists:
             pred_df.to_csv(rdir / "predictions_test.csv", index=False, encoding="utf-8", lineterminator="\n")
+        else:
+            pred_df.to_csv(
+                summary_out_dir / f"{rdir.name}_predictions_test.csv",
+                index=False,
+                encoding="utf-8",
+                lineterminator="\n",
+            )
 
         y_test = pred_df["label_idx"].to_numpy()
         p_test = pred_df["prob_pneumonia"].to_numpy()
@@ -244,11 +260,19 @@ def main() -> int:
             f"F1={at_bal['f1']:.4f} | bact={subtype_recall['bacteria_recall']:.3f} vir={subtype_recall['virus_recall']:.3f}"
         )
 
-    summary_df, agg_df = summarize_runs(runs_dir=args.runs_dir, out_dir=summary_out_dir)
+    # B1: Summarize using THIS rerun's isolated metrics when audit_already_exists=True (never stale metrics!)
+    summary_df, agg_df = summarize_runs(
+        runs_dir=args.runs_dir,
+        out_dir=summary_out_dir,
+        test_metrics_dir=summary_out_dir if audit_already_exists else None,
+        allow_overwrite_frozen=False,
+    )
 
     manifest = None
-    if (not audit_already_exists) or args.overwrite_release_weights:
-        manifest = export_representative_weights(summary_df, freeze_info)
+    if not audit_already_exists:
+        manifest = export_representative_weights(summary_df, freeze_info, out_summary_dir=summary_out_dir)
+    elif args.overwrite_release_weights:
+        manifest = export_representative_weights(summary_df, freeze_info, out_summary_dir=summary_out_dir)
     else:
         print("Skipped exporting outputs/release_weights/ (pass --overwrite-release-weights to explicitly replace).")
 
