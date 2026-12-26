@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 
+import math
+
+
 class EarlyStopping:
     """Track validation metric improvement and signal when patience is exhausted."""
 
@@ -22,19 +25,24 @@ class EarlyStopping:
         Returns:
           (is_best, should_stop)
         """
+        val = float(value)
+        if not math.isfinite(val):
+            self.bad_epochs += 1
+            return False, self.bad_epochs >= self.patience
+
         if self.best_value is None:
-            self.best_value = float(value)
+            self.best_value = val
             self.best_epoch = epoch
             self.bad_epochs = 0
             return True, False
 
         improved = (
-            (value - self.best_value) > self.min_delta
+            (val - self.best_value) > self.min_delta
             if self.mode == "max"
-            else (self.best_value - value) > self.min_delta
+            else (self.best_value - val) > self.min_delta
         )
         if improved:
-            self.best_value = float(value)
+            self.best_value = val
             self.best_epoch = epoch
             self.bad_epochs = 0
             return True, False

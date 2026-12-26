@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pneumo"
-version = "0.1.0"
+version = "1.0.1"
 description = "Pneumonia-Aid: Deep Learning-Based Chest X-Ray Screening & Explainable Visualization System"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -13,6 +13,8 @@ authors = [
   { name = "李健博", email = "ymqxljb@163.com" },
 ]
 dependencies = [
+  "torch>=2.1",
+  "torchvision>=0.16",
   "numpy",
   "pandas",
   "scipy",

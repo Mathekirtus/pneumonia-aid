@@ -3,6 +3,7 @@
 from pneumo.inference.api import (
     InvalidImageError,
     ModelBundle,
+    compute_cam,
     decide,
     load_bundle,
     predict,
@@ -12,6 +13,7 @@ from pneumo.inference.api import (
 __all__ = [
     "InvalidImageError",
     "ModelBundle",
+    "compute_cam",
     "decide",
     "load_bundle",
     "predict",

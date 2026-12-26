@@ -156,7 +156,16 @@ def summarize_runs(runs_dir: str | Path = "outputs/runs", out_dir: str | Path = 
 
     df = pd.DataFrame(rows, columns=SUMMARY_COLUMNS)
     if len(df) > 0:
+        # Guard against silently aggregating heterogeneous splits or duplicated (exp_id, seed) runs (P2-07)
+        unique_splits = [s for s in df["split_sha1"].dropna().astype(str).unique().tolist() if s]
+        if len(unique_splits) > 1:
+            raise ValueError(f"Mixed split_sha1 detected across summarized runs: {unique_splits}")
         df = df.sort_values(["exp_id", "seed", "run_id"]).reset_index(drop=True)
+        dup_mask = df.duplicated(subset=["exp_id", "seed"], keep="last")
+        if dup_mask.any():
+            dropped = df.loc[dup_mask, "run_id"].tolist()
+            print(f"WARNING: Duplicate (exp_id, seed) runs deduplicated (keeping latest run_id): {dropped}")
+            df = df.loc[~dup_mask].reset_index(drop=True)
     df.to_csv(summary_root / "experiments_summary.csv", index=False, encoding="utf-8", lineterminator="\n")
 
     # Aggregate mean +/- std per exp_id

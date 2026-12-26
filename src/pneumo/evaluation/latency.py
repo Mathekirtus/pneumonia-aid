@@ -26,26 +26,32 @@ def measure_latency(
 ) -> dict[str, float]:
     """Benchmark batch=1 forward latency (median & p95 in ms)."""
     dev = torch.device(device)
+    orig_threads: int | None = None
     if dev.type == "cpu":
+        orig_threads = torch.get_num_threads()
         torch.set_num_threads(cpu_threads)
 
-    model = model.to(dev).eval()
-    x = torch.randn(1, 3, input_size, input_size, device=dev, dtype=torch.float32)
+    try:
+        model = model.to(dev).eval()
+        x = torch.randn(1, 3, input_size, input_size, device=dev, dtype=torch.float32)
 
-    for _ in range(warmup):
-        _ = model(x)
-    if dev.type == "cuda":
-        torch.cuda.synchronize(dev)
-
-    times_ms: list[float] = []
-    for _ in range(iters):
+        for _ in range(warmup):
+            _ = model(x)
         if dev.type == "cuda":
             torch.cuda.synchronize(dev)
-        t0 = time.perf_counter()
-        _ = model(x)
-        if dev.type == "cuda":
-            torch.cuda.synchronize(dev)
-        times_ms.append((time.perf_counter() - t0) * 1000.0)
+
+        times_ms: list[float] = []
+        for _ in range(iters):
+            if dev.type == "cuda":
+                torch.cuda.synchronize(dev)
+            t0 = time.perf_counter()
+            _ = model(x)
+            if dev.type == "cuda":
+                torch.cuda.synchronize(dev)
+            times_ms.append((time.perf_counter() - t0) * 1000.0)
+    finally:
+        if orig_threads is not None:
+            torch.set_num_threads(orig_threads)
 
     arr = np.asarray(times_ms, dtype=np.float64)
     return {
@@ -106,7 +112,7 @@ def main() -> int:
 
     # Benchmark once per unique model_name and write to all matching runs (same arch -> identical latency)
     # unless individual runs are explicitly requested; actually benchmark each run cleanly (<5s per run).
-    measured_by_arch: dict[str, dict[str, Any]] = {}
+    measured_by_key: dict[tuple[str, int, float], dict[str, Any]] = {}
     for rdir in sorted(runs_root.iterdir()):
         if not rdir.is_dir() or rdir.name.startswith("smoke_") or not (rdir / "best.pt").exists():
             continue
@@ -116,18 +122,23 @@ def main() -> int:
             continue
         ckpt_meta = torch.load(rdir / "best.pt", map_location="cpu", weights_only=True)
         mname = str(ckpt_meta["model_name"])
-        if mname not in measured_by_arch:
+        in_sz = int(ckpt_meta.get("input_size", [224, 224])[0])
+        dropout = float(ckpt_meta.get("arch_kwargs", {}).get("dropout", 0.3))
+        bench_key = (mname, in_sz, dropout)
+        if bench_key not in measured_by_key:
             res = benchmark_run_dir(rdir, warmup=args.warmup, iters=args.iters, force=True)
-            measured_by_arch[mname] = res
+            res["measured_from_run_id"] = rdir.name
+            out_json.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
+            measured_by_key[bench_key] = res
             print(
-                f"  [bench] {rdir.name} ({mname}): "
+                f"  [bench] {rdir.name} ({mname}, {in_sz}px): "
                 f"GPU={res['gpu_ms_median']}ms (p95 {res['gpu_ms_p95']}ms) | "
                 f"CPU={res['cpu_ms_median']}ms (p95 {res['cpu_ms_p95']}ms)"
             )
         else:
-            res = measured_by_arch[mname]
+            res = dict(measured_by_key[bench_key])
             out_json.write_text(json.dumps(res, indent=2, ensure_ascii=False), encoding="utf-8")
-            print(f"  [copy]  {rdir.name} ({mname}) <- arch benchmark")
+            print(f"  [copy]  {rdir.name} ({mname}, {in_sz}px) <- {res['measured_from_run_id']}")
     return 0
 
 

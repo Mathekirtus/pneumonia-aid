@@ -22,18 +22,25 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
     return merged
 
 
-def load_yaml_config(path: str | Path) -> dict[str, Any]:
-    """Load a YAML config file, resolving optional `_base_` inheritance."""
+def load_yaml_config(path: str | Path, _visited: set[Path] | None = None) -> dict[str, Any]:
+    """Load a YAML config file, resolving optional `_base_` inheritance with cycle detection (P3-02)."""
     cfg_path = Path(path)
     if not cfg_path.is_absolute():
         cfg_path = REPO_ROOT / cfg_path
-    with cfg_path.open("r", encoding="utf-8") as f:
+    resolved = cfg_path.resolve()
+
+    visited = set() if _visited is None else set(_visited)
+    if resolved in visited:
+        raise ValueError(f"Circular `_base_` config inheritance detected at: {resolved}")
+    visited.add(resolved)
+
+    with resolved.open("r", encoding="utf-8") as f:
         raw: dict[str, Any] = yaml.safe_load(f) or {}
 
     base_ref = raw.pop("_base_", None)
     if base_ref:
-        base_path = (cfg_path.parent / base_ref).resolve()
-        base_cfg = load_yaml_config(base_path)
+        base_path = (resolved.parent / base_ref).resolve()
+        base_cfg = load_yaml_config(base_path, _visited=visited)
         return deep_merge(base_cfg, raw)
     return raw
 

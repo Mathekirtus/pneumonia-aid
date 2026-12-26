@@ -219,9 +219,23 @@
 #### 1. 交付产物与文档收尾
 - PR #11 Squash merge 入 `main`（`f2a295e`），关闭 Issue #5，M3 全部达成；切出 `w4-docs-release`。
 - 公开仓更新：`README.md`（完整指标表 + 零数据加载 Release 体验指南 + SHA256 表）、`docs/model_card.md`（Mitchell et al. 标准模型卡）、`docs/video_script.md`（4 分 15 秒实机录屏分镜脚本与压制参数）、`ui_components.py`（对齐 `split_stats.json` 键名）、`CHANGELOG.md` & `TASKS.md`。全仓隐私扫描确认个人敏感信息 0 命中。
-- 课程项目报告 PDF（本地交付目录 `E:\Z big homework doc\AI course project\deliverables\Pneumonia-Aid_课程项目报告_25341056_李健博.pdf`，未入公开仓）：Typst 0.15 编译生成 **10 页（正文 8 页 + 附录 A–D 2 页，0 孤行溢页，4.32 MB）**，全部 10 页逐页导出 PNG 目检通过，获过目关 5 确认。
+- 课程项目报告 PDF（本地交付目录 `deliverables/Pneumonia-Aid_课程项目报告.pdf`，未入公开仓）：Typst 0.15 编译生成 **10 页（正文 8 页 + 附录 A–D 2 页，0 孤行溢页，4.32 MB）**，全部 10 页逐页导出 PNG 目检通过，获过目关 5 确认。
 
 #### 2. Release `v1.0` 发布与 G5 干净克隆复现
 - 合并 `w4-docs-release` 至 `main`（关闭最后一个 Issue #6），打 tag `v1.0` 并发布 GitHub Release `v1.0`（附 4 个代表性模型权重共 `54.41 MB`、`release_weights_manifest.json` 及 `SHA256SUMS.txt`）。
 - 执行 G5 干净目录克隆复现演练（从线上克隆仓库 + 在线下载 Release `v1.0` 权重 + SHA256 核验 + `pytest` 快速门禁 + 纯 CPU 无头 `AppTest` 端到端验证）。
 - **剩余收官动作（由用户完成）**：按 `docs/video_script.md` 录制 3–5 分钟演示视频 MP4（≤ 85 MB），于 2027-01-11 截止前在微信小程序「课程大作业」上传 `.pdf` + `.mp4` 两附件。
+
+---
+
+### [2026-12-26] Session 09 — Codex (`gpt-6.3-astra high`) + Antigravity 联合后端审查与 `v1.0.1` 安全加固
+
+#### 1. 联合审查与冻结边界界定
+- 通过 `codex-mcp` 委托 `gpt-6.3-astra`（`effort="high"`）对全部 25 个后端及衔接核心文件做深度静态审查，并与本地并行自查结果逐项交叉核实，共定位 **1 P0 / 8 P1 / 10 P2 / 5 P3**。
+- 严格区分冻结影响：全部 **19 项 `Safe` 缺陷**立即在分支 `fix/v1.0.1-backend-hardening` 实施加固（零改动 4 个 Release 权重、`splits_v1.csv` 与已发布 Test 汇总表）；其余 **5 项 `Frozen-Impact` 项**（BF16/FP32 精度统一、阈值先量化再验证、全精度代表权重选择、患者级聚类 Bootstrap、PNG 患者键正则）登记于 `docs/design-decisions.md` D-17 留待下一独立实验版本。
+
+#### 2. 落地加固清单与回归验证
+- 封存测试防重跑覆盖锁（`final_test_eval.py`）、Val 评估默认只读权重（`evaluate.py`）、人工复核防清空（`failure_gallery.py`）；
+- 独立 CPU 回退 `ModelBundle` 副本 + `RLock` 并发保护 + `torch.autograd.grad` 无参梯度 Grad-CAM + 概率/CAM 拆离缓存（修复滑块翻类热图错配）+ 4 位精确冻结阈值保真；
+- `ChestXrayDataset` / `predict_split` 强制三方 SHA1 校验 + 像素预算解压炸弹拦截 + 统一 EXIF/16 位/RGBA 显示图 + NaN/Inf 阻断 + HTML 转义 + 原子落盘与循环 YAML 检测；
+- 新增 `tests/test_backend_hardening.py`（13 项零数据回归测试），全量 `pytest -q` **`44 passed`**（14.88s），GPU/CPU 双模式无头 `AppTest` 6/6 全通过（CPU 热态总耗时降至 `86.4 ms`）。

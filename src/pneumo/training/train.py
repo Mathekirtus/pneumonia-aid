@@ -106,8 +106,11 @@ def run_training(
     with (run_dir / "config.yaml").open("w", encoding="utf-8") as f:
         yaml.safe_dump(sanitize_native(cfg), f, sort_keys=False, allow_unicode=True)
 
-    # Load shared cache once
+    # Load shared cache once & apply configured TORCH_HOME before pretrained weight download (P3-02)
     paths = load_paths_config()
+    if "torch_home" in paths:
+        os.environ.setdefault("TORCH_HOME", str(paths["torch_home"]))
+        torch.hub.set_dir(str(paths["torch_home"]))
     cache_path = paths["cache_root"] / str(cfg["data"]["cache"])
     splits_csv = REPO_ROOT / str(cfg["data"]["splits"])
     input_size = int(cfg["data"].get("input_size", 224))
@@ -271,13 +274,17 @@ def run_training(
                 split_file_sha1=train_ds.splits_sha1,
                 git_commit=git_commit,
             )
-            torch.save(ckpt, run_dir / "best.pt")
+            tmp_best = run_dir / ".best.pt.tmp"
+            torch.save(ckpt, tmp_best)
+            os.replace(tmp_best, run_dir / "best.pt")
 
-        # Always persist history after each epoch
-        with (run_dir / "history.csv").open("w", newline="", encoding="utf-8") as f:
+        # Always persist history atomically after each epoch (P3-04)
+        tmp_hist = run_dir / ".history.csv.tmp"
+        with tmp_hist.open("w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=HISTORY_FIELDS)
             writer.writeheader()
             writer.writerows(history_rows)
+        os.replace(tmp_hist, run_dir / "history.csv")
 
         if should_stop:
             logger.info(
@@ -289,7 +296,7 @@ def run_training(
             )
             break
 
-    # Save last.pt and best val predictions
+    # Save last.pt atomically and best val predictions
     last_ckpt = build_checkpoint_dict(
         model=model,
         cfg=cfg,
@@ -298,7 +305,9 @@ def run_training(
         split_file_sha1=train_ds.splits_sha1,
         git_commit=git_commit,
     )
-    torch.save(last_ckpt, run_dir / "last.pt")
+    tmp_last = run_dir / ".last.pt.tmp"
+    torch.save(last_ckpt, tmp_last)
+    os.replace(tmp_last, run_dir / "last.pt")
 
     if best_val_probs is not None and best_val_labels is not None:
         pd.DataFrame(
@@ -315,7 +324,9 @@ def run_training(
         val_thresholds = select_thresholds(best_val_labels, best_val_probs)
         best_ckpt = torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True)
         best_ckpt["thresholds"] = sanitize_native(val_thresholds)
-        torch.save(best_ckpt, run_dir / "best.pt")
+        tmp_best_thr = run_dir / ".best.pt.tmp"
+        torch.save(best_ckpt, tmp_best_thr)
+        os.replace(tmp_best_thr, run_dir / "best.pt")
 
         metrics_val = sanitize_native(
             {

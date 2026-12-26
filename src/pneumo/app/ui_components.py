@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Any
 
@@ -31,7 +32,7 @@ def render_prob_bar_chart(prob_norm: float, prob_pneu: float, threshold: float) 
     colors = ["#2dd4bf", "#fb7185" if prob_pneu >= threshold else "#f59e0b"]
 
     bars = ax.barh(labels, values, height=0.50, color=colors, edgecolor="none", alpha=0.92)
-    ax.axvline(threshold, color="#818cf8", linestyle="--", linewidth=1.7, label=f"判定阈值 ({threshold:.2f})")
+    ax.axvline(threshold, color="#818cf8", linestyle="--", linewidth=1.7, label=f"判定阈值 ({threshold:.4f})")
 
     for bar, val in zip(bars, values):
         txt = format_prob(val)
@@ -238,10 +239,14 @@ def render_experiment_dashboard(active_exp_id: str) -> None:
                     with st.container(border=True):
                         badge_cls = "pa-badge-fp" if row["error_type"] == "FP" else "pa-badge-fn"
                         badge_txt = "FP 误报" if row["error_type"] == "FP" else "FN 漏诊"
+                        case_id_esc = html.escape(str(row["case_id"]))
+                        true_lbl_esc = html.escape(str(row["true_label"]))
+                        subtype_esc = html.escape(str(row["subtype"]))
+                        prob_esc = html.escape(format_prob(row["prob_pneumonia"]))
                         st.markdown(
                             f'<div class="pa-fail-header">'
-                            f'<span><strong>{row["case_id"]}</strong> · 真实 <code>{row["true_label"]} ({row["subtype"]})</code></span>'
-                            f'<span class="{badge_cls}">{badge_txt} · P={format_prob(row["prob_pneumonia"])}</span>'
+                            f'<span><strong>{case_id_esc}</strong> · 真实 <code>{true_lbl_esc} ({subtype_esc})</code></span>'
+                            f'<span class="{badge_cls}">{badge_txt} · P={prob_esc}</span>'
                             f'</div>',
                             unsafe_allow_html=True,
                         )

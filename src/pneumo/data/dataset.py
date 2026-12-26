@@ -26,16 +26,30 @@ class ChestXrayCache:
                 "Run `python -m pneumo.data.cache --config configs/data.yaml` first."
             )
         with np.load(self.cache_path, allow_pickle=False) as data:
-            self.images: np.ndarray = data["images"]  # uint8 [N, 256, 256]
+            self.images: np.ndarray = data["images"]  # uint8 [N, H, W]
             self.image_ids: np.ndarray = data["image_ids"]
             self.splits_sha1: str = str(data["splits_sha1"].item())
+
+        if self.images.ndim != 3 or self.images.dtype != np.uint8:
+            raise ValueError(
+                f"Invalid cache images array: shape={self.images.shape}, dtype={self.images.dtype} "
+                "(expected 3D uint8 [N, H, W])."
+            )
+        if len(self.image_ids) != self.images.shape[0]:
+            raise ValueError(
+                f"Cache image_ids length ({len(self.image_ids)}) != images count ({self.images.shape[0]})."
+            )
+
+        id_list = [str(iid) for iid in self.image_ids]
+        if len(set(id_list)) != len(id_list):
+            raise ValueError(f"Duplicate image_ids detected inside cache: {self.cache_path}")
 
         if expected_splits_sha1 is not None and self.splits_sha1 != expected_splits_sha1:
             raise ValueError(
                 f"Cache SHA1 mismatch: cache={self.splits_sha1}, expected={expected_splits_sha1}. "
                 "Rebuild cache with `--force`."
             )
-        self._id_to_idx: dict[str, int] = {str(iid): i for i, iid in enumerate(self.image_ids)}
+        self._id_to_idx: dict[str, int] = {iid: i for i, iid in enumerate(id_list)}
 
     def get_array(self, image_id: str) -> np.ndarray:
         return self.images[self._id_to_idx[image_id]]
@@ -69,6 +83,12 @@ class ChestXrayDataset(Dataset):
                 paths = load_paths_config()
                 cache_path = paths["cache_root"] / "cache_256_v1.npz"
             cache = ChestXrayCache(cache_path, expected_splits_sha1=splits_sha1)
+        elif cache.splits_sha1 != splits_sha1:
+            # Always enforce cache/split SHA1 match even when caller passes a shared cache (P1-05)
+            raise ValueError(
+                f"Shared cache SHA1 mismatch: cache={cache.splits_sha1}, splits_csv={splits_sha1}. "
+                "Refusing to mix mismatched cache and split manifest."
+            )
 
         full_df = pd.read_csv(splits_path)
         sub_df = full_df[full_df["split"] == split].reset_index(drop=True)
@@ -87,6 +107,12 @@ class ChestXrayDataset(Dataset):
         self.image_ids: list[str] = self.df["image_id"].astype(str).tolist()
         self.labels: list[int] = self.df["label_idx"].astype(int).tolist()
         self.splits_sha1 = splits_sha1
+
+        missing_ids = [iid for iid in self.image_ids if iid not in cache._id_to_idx]
+        if missing_ids:
+            raise KeyError(
+                f"Cache is missing {len(missing_ids)} image_id(s) required by split={split!r}: {missing_ids[:5]}"
+            )
 
     def __len__(self) -> int:
         return len(self.image_ids)
